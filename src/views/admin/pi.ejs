@@ -265,7 +265,11 @@
   $('addInst').onclick = () => { $('sched').appendChild(instRow('', '')); renumber(); syncTerms(); mark(); calc(); };
   $('sched').addEventListener('click', e => { const b = e.target.closest('[data-irm]'); if (!b) return; b.closest('[data-inst]').remove(); renumber(); syncTerms(); mark(); calc(); });
   q('#presets .pc').forEach(b => b.onclick = () => {
-    const p = b.dataset.p; if (p === 'custom') return;
+    const p = b.dataset.p;
+    if (p === 'custom') {   // keep what is there and add an empty instalment to fill in
+      if (!$('sched').lastElementChild || num(q('input', $('sched').lastElementChild)[1].value) > 0) { $('sched').appendChild(instRow('', '')); renumber(); }
+      const l = $('sched').lastElementChild; q('input', l)[0].focus(); syncTerms(); mark(); calc(); return;
+    }
     const plan = p === '100' ? [['Full payment before shipment', 100]] : p.split(',').map((v, i) => [i ? 'Balance' : 'Deposit', +v]);
     $('sched').innerHTML = ''; plan.forEach(([l, v]) => $('sched').appendChild(instRow(l, v))); renumber(); syncTerms(); mark(); calc();
   });
