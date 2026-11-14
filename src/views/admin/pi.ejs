@@ -138,7 +138,7 @@
     <details class="pi-more" <%= d.payment_terms ? '' : 'open' %>>
       <summary>Payment terms wording</summary>
       <textarea name="payment_terms" id="terms" rows="2"><%= d.payment_terms || '' %></textarea>
-      <button type="button" class="link" id="matchTerms">Write it from the plan above</button>
+      <button type="button" class="link" id="matchTerms">Write it from the plan above</button> <span class="pi-hint" id="termsHint"></span>
     </details>
     <hr class="pi-hr">
     <div class="pi-ch tight"><h3>Bank details</h3><button type="button" class="link" id="bankBtn">Edit</button></div>
@@ -243,13 +243,14 @@
     const soft = [];   // price review: shown, but never blocks sending
     if (nBad) soft.push(['bad', nBad + ' line' + (nBad > 1 ? 's are' : ' is') + ' priced below the supplier price']);
     if (nDiff) soft.push(['no', nDiff + ' line' + (nDiff > 1 ? 's differ' : ' differs') + ' from an earlier price or the supplier price — review']);
+    if (PT && !termsAuto() && PT.termsMismatch($('terms').value, planRows())) soft.push(['no', 'The payment wording says ' + PT.percentsIn($('terms').value).join(' / ') + '% but the plan is ' + planRows().filter(x => x.percent > 0).map(x => x.percent).join(' / ') + '% — <a href="#terms" data-openterms>fix the wording</a>']);
     if (!nBad && !nDiff && nInfo) soft.push(['ok', 'Prices match earlier orders and supplier prices']);
     $('ck').innerHTML = checks.map(([ok, t]) => '<li class="' + (ok ? 'ok' : 'no') + '"><span class="d">' + (ok ? '✓' : '!') + '</span><span>' + t + '</span></li>').join('')
       + soft.map(([k, t]) => '<li class="' + k + ' soft"><span class="d">' + (k === 'ok' ? '✓' : '!') + '</span><span>' + t + '</span></li>').join('');
     const all = checks.every(c => c[0]); $('sendBtn').disabled = !all; $('sendAny').hidden = all;
   }
   const mark = () => { dirty = true; $('saved').textContent = 'Unsaved changes — Print / Preview use the last saved version.'; };
-  F.addEventListener('input', () => { mark(); calc(); }); F.addEventListener('change', () => { mark(); calc(); });
+  F.addEventListener('input', e => { mark(); if (e.target.closest && e.target.closest('#sched')) syncTerms(); calc(); }); F.addEventListener('change', e => { mark(); if (e.target.closest && e.target.closest('#sched')) syncTerms(); calc(); });
   // lines
   $('addLine').onclick = () => {
     const rows = $('piRows'), row = rows.lastElementChild.cloneNode(true);
@@ -261,18 +262,32 @@
   $('piRows').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (!b) return; const rows = $('piRows'), row = b.closest('[data-row]'); if (rows.children.length > 1) row.remove(); else { q('input', row).forEach(i => { i.value = i.name.endsWith('[unit]') ? 'pcs' : ''; }); row._info = null; delete row.dataset.auto; delete row.dataset.src; delete row.dataset.isnew; q('[data-meta]', row)[0].textContent = ''; q('[data-warns]', row)[0].innerHTML = ''; q('[data-clock]', row)[0].hidden = true; } renumber(); mark(); calc(); });
   // schedule
   const instRow = (l, p) => { const w = document.createElement('div'); w.className = 'pi-sr'; w.setAttribute('data-inst', ''); w.innerHTML = '<input name="sched[0][label]" placeholder="e.g. Deposit" aria-label="Instalment"><div class="pi-suf"><input name="sched[0][percent]" class="r num" inputmode="decimal" aria-label="Share"><em>%</em></div><div class="r amt num" data-iamt>0.00</div><input type="date" name="sched[0][due]" aria-label="Due date"><button type="button" class="pi-rm" title="Remove" aria-label="Remove instalment" data-irm>×</button>'; const ins = q('input', w); ins[0].value = l || ''; ins[1].value = p || ''; return w; };
-  $('addInst').onclick = () => { $('sched').appendChild(instRow('', '')); renumber(); mark(); calc(); };
-  $('sched').addEventListener('click', e => { const b = e.target.closest('[data-irm]'); if (!b) return; b.closest('[data-inst]').remove(); renumber(); mark(); calc(); });
+  $('addInst').onclick = () => { $('sched').appendChild(instRow('', '')); renumber(); syncTerms(); mark(); calc(); };
+  $('sched').addEventListener('click', e => { const b = e.target.closest('[data-irm]'); if (!b) return; b.closest('[data-inst]').remove(); renumber(); syncTerms(); mark(); calc(); });
   q('#presets .pc').forEach(b => b.onclick = () => {
     const p = b.dataset.p; if (p === 'custom') return;
     const plan = p === '100' ? [['Full payment before shipment', 100]] : p.split(',').map((v, i) => [i ? 'Balance' : 'Deposit', +v]);
-    $('sched').innerHTML = ''; plan.forEach(([l, v]) => $('sched').appendChild(instRow(l, v))); renumber(); mark(); calc();
+    $('sched').innerHTML = ''; plan.forEach(([l, v]) => $('sched').appendChild(instRow(l, v))); renumber(); syncTerms(); mark(); calc();
   });
-  $('matchTerms').onclick = () => {
-    const rows = q('[data-inst]').map(r => q('input', r)).filter(i => num(i[1].value) > 0);
-    $('terms').value = rows.length === 1 ? num(rows[0][1].value) + '% ' + (num(rows[0][1].value) === 100 ? 'before shipment' : (rows[0][0].value || 'payment').toLowerCase()) : rows.map((i, k) => num(i[1].value) + '% ' + (k === 0 ? (i[0].value || 'deposit').toLowerCase() + ' with the order' : (i[0].value || 'balance').toLowerCase() + (k === rows.length - 1 ? ' before shipment' : ''))).join(', ');
-    mark();
-  };
+  // wording follows the plan until someone edits it by hand
+  let PT = null, lastAuto = null;
+  const planRows = () => q('[data-inst]').map(r => { const i = q('input', r); return { label: i[0].value, percent: num(i[1].value) }; });
+  const termsAuto = () => { const v = $('terms').value.trim(); return !v || v === lastAuto; };
+  function syncTerms() {
+    if (!PT) return;
+    const hint = $('termsHint'), t = PT.termsFromPlan(planRows()), sum = planRows().reduce((a, x) => a + x.percent, 0);
+    if (termsAuto() && t && Math.round(sum * 100) === 10000 && $('terms').value.trim() !== t) { $('terms').value = t; lastAuto = t; mark(); }
+    if (hint) hint.textContent = termsAuto() ? 'Follows the plan above until you edit it.' : '';
+  }
+  $('ck').addEventListener('click', e => { if (!e.target.closest('[data-openterms]')) return; e.preventDefault(); const d = $('terms').closest('details'); d.open = true; $('terms').scrollIntoView({ block: 'center' }); $('terms').focus(); });
+  $('terms').addEventListener('input', () => { if ($('terms').value.trim() !== lastAuto) lastAuto = null; syncTerms(); });
+  $('matchTerms').onclick = () => { if (!PT) return; const t = PT.termsFromPlan(planRows()); $('terms').value = t; lastAuto = t; syncTerms(); mark(); calc(); };
+  import('/js/pay-terms.js').then(m => {
+    PT = m; const cur = $('terms').value.trim(), plan = PT.termsFromPlan(planRows());
+    // wording that is empty, or is exactly what the plan would produce, counts as "automatic"; a custom text stays untouched
+    if (!cur || cur === plan) lastAuto = plan || cur; else if (cur === '30% deposit with the order, 70% balance before shipment' && PT.termsMismatch(cur, planRows())) lastAuto = cur;   // the company default left over from a plan that has changed
+    syncTerms(); calc();
+  }).catch(() => {});
   // quick choices
   q('[data-lead]').forEach(b => b.onclick = () => { $('lead').value = b.dataset.lead; mark(); });
   q('[data-vu]').forEach(b => b.onclick = () => { const d = new Date(); d.setDate(d.getDate() + Number(b.dataset.vu)); $('vu').value = d.toISOString().slice(0, 10); mark(); calc(); });
