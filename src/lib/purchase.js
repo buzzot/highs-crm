@@ -1,4 +1,5 @@
 // Purchase orders (client → Lumi Trade) and proforma invoices (Lumi Trade → client): data helpers and PDF documents.
+import { effectiveTerms } from './pay-terms.js';
 import { renderDocument, renderPackingList } from './doc-pdf.js';
 import { withAmounts } from './payments.js';
 import { shownOf, piLines, PI_FREIGHT_MODES } from './freight-mode.js';
@@ -66,7 +67,7 @@ export function piDocument(pi, order, company) {
     partyLabel: 'Bill to', party: { name: b.company || '—', lines: clientLines(b) },
     meta: [['Order', order?.order_no], ['Client PO ref', d.po_ref], ['Incoterm', d.incoterm], ['Lead time', d.lead_time_days ? `${d.lead_time_days} days` : null], ['Valid until', d.valid_until ? day(d.valid_until) : null], ['Currency', d.currency]],
     currency: d.currency, lines: piLines(d),
-    sections: [{ heading: 'Payment terms', text: d.payment_terms }, { heading: 'Payment schedule', text: scheduleText(d, pi) }, { heading: 'Bank details', text: d.bank }, { heading: 'Notes', text: d.notes }],
+    sections: [{ heading: 'Payment terms', text: effectiveTerms(d.payment_terms, d.schedule, company?.payment_terms) }, { heading: 'Payment schedule', text: scheduleText(d, pi) }, { heading: 'Bank details', text: d.bank }, { heading: 'Notes', text: d.notes }],
     footer: `${pi.pi_no} · ${company.name}`,
   };
 }
