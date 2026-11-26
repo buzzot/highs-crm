@@ -3,7 +3,7 @@
   <a class="back" href="/admin/orders">← Orders</a>
   <h1>New order</h1>
   <p class="muted">Most orders are created from an accepted quote on the Sourcing page. Use this for repeat orders or deals agreed offline — add items on the next screen.</p>
-  <form method="post" action="/admin/orders">
+  <form method="post" action="/admin/orders" onsubmit="var s=this.querySelector('select[name=org_id]');if(!s.value||s.value==='__new'){event.preventDefault();var b=s.parentNode.querySelector('.picker-btn');if(b){b.focus();b.click();}return false;}">
     <div class="row">
       <label class="grow2">Client <select data-picker name="org_id" required><option value="">—</option><% clients.forEach(c => { %><option value="<%= c.id %>" <%= org === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %><option value="__new">+ Add new client…</option></select></label>
       <label>Currency <select name="currency"><% currencies.forEach(c => { %><option <%= c === defCur ? 'selected' : '' %>><%= c %></option><% }) %></select></label>

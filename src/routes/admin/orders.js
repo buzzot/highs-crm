@@ -93,6 +93,7 @@ r.post('/quick-client', async (req, res) => {
 });
 r.post('/', async (req, res) => {
   const b = clean(req.body, ['org_id', 'supplier_id', 'currency', 'expected_ship_date', 'client_notes', 'internal_notes']);
+  if (!b.org_id || b.org_id.startsWith('__')) return back(res, '/admin/orders/new', { err: 'Please choose a client before creating the order.' });
   const { data, error } = await admin.from('orders').insert(b).select('id').single();
   if (error) return back(res, '/admin/orders/new', { err: error.message });
   await log({ entityType: 'order', entityId: data.id, action: 'order_confirmed', actorId: req.user.id, clientVisible: true });
