@@ -37,7 +37,7 @@
   <div class="kpi <%= cash.profit < 0 ? 'bad' : 'good' %>"><span class="n"><%= fmt.money(cash.profit, cur) %></span><span class="l">Profit</span><span class="s"><%= cash.provisional ? 'provisional — ' + Math.round(cash.share * 100) + '% of the amount due received' : 'received − product cost − logistics' %></span></div>
 </div>
 
-<div class="grid2">
+<div class="grid2 wide-left">
   <div>
     <div class="card items2">
       <% const hasTgt = items.some(x => x.target_unit_price != null); const nUnits = land.items.reduce((q, x) => q + Number(x.quantity || 0), 0);
