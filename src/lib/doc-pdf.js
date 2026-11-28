@@ -59,11 +59,13 @@ export function renderDocument(d) {
   y = Math.max(py, ry, boxTop + 40) + 12;
 
   // items table
-  const cols = { n: M + 6, desc: M + 30, qty: M + W - 205, price: M + W - 120, amt: M + W - 8 };
-  const descW = cols.qty - cols.desc - 38;
+  const hasSku = (d.lines || []).some(l => l.sku);
+  const cols = { n: M + 6, sku: M + 28, desc: hasSku ? M + 116 : M + 30, qty: M + W - 205, price: M + W - 120, amt: M + W - 8 };
+  const descW = cols.qty - cols.desc - (hasSku ? 14 : 38);
   const head = () => {
     pdf.rect(M, y, W, 22, { fill: SOFT });
     pdf.text('#', cols.n, y + 6, { size: 7.5, bold: true, color: MUTED });
+    if (hasSku) pdf.text('SKU', cols.sku, y + 6, { size: 7.5, bold: true, color: MUTED });
     pdf.text('DESCRIPTION', cols.desc, y + 6, { size: 7.5, bold: true, color: MUTED });
     pdf.text('QTY', cols.qty + 30, y + 6, { size: 8.5, bold: true, color: MUTED, align: 'right' });
     pdf.text(`PRICE (${d.currency})`, cols.price + 52, y + 6, { size: 8.5, bold: true, color: MUTED, align: 'right' });
@@ -75,11 +77,12 @@ export function renderDocument(d) {
   (d.lines || []).forEach((l, i) => {
     const amount = Number(l.quantity || 0) * Number(l.unit_price || 0);
     total += amount;
-    const dl = [...wrap(l.description || '', descW, 9), ...(l.sku ? [`SKU / part no.: ${l.sku}`] : [])];
-    const h = dl.length * 12 + 11;
+    const dl = wrap(l.description || '', descW, 9), sl = l.sku ? wrap(String(l.sku), cols.desc - cols.sku - 10, 8.5) : [];
+    const h = Math.max(dl.length, sl.length) * 12 + 11;
     if (ensure(h + 4)) head();
     pdf.text(String(i + 1), cols.n, y, { size: 9, color: MUTED });
-    dl.forEach((t, k) => pdf.text(t, cols.desc, y + k * 12, { size: k && l.sku && k === dl.length - 1 ? 8 : 9, color: l.sku && k === dl.length - 1 ? MUTED : INK }));
+    sl.forEach((t, k) => pdf.text(t, cols.sku, y + k * 12, { size: 8.5, color: [60, 70, 84] }));
+    dl.forEach((t, k) => pdf.text(t, cols.desc, y + k * 12, { size: 9 }));
     pdf.text(`${qtyFmt(l.quantity)}${l.unit ? ' ' + l.unit : ''}`, cols.qty + 30, y, { size: 9, align: 'right' });
     pdf.text(priceFmt(l.unit_price), cols.price + 52, y, { size: 9, align: 'right' });
     pdf.text(money(amount), cols.amt, y, { size: 9, bold: true, align: 'right' });
