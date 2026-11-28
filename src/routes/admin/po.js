@@ -122,6 +122,17 @@ export const pi = Router();
 
 const lineFromItem = it => ({ description: it.description, sku: it.sku || '', quantity: Number(it.quantity), unit: it.unit || 'pcs', unit_price: Number(it.unit_price), ...(it.product_id ? { product_id: it.product_id } : {}) });
 
+// our SKU for lines that have none: by product link, else by an exact product-name match (so older proformas show it too)
+async function fillSkus(data) {
+  const lines = data?.lines || [], need = lines.filter(l => !String(l.sku || '').trim());
+  if (!need.length) return data;
+  const ids = [...new Set(need.map(l => l.product_id).filter(Boolean))];
+  const byId = new Map(), byName = new Map();
+  if (ids.length) (await admin.from('products').select('id, sku').in('id', ids)).data?.forEach(x => byId.set(x.id, x.sku));
+  if (need.some(l => !l.product_id)) (await admin.from('products').select('name, sku')).data?.forEach(x => { if (x.sku) byName.set(String(x.name).trim().toLowerCase(), x.sku); });
+  return { ...data, lines: lines.map(l => (String(l.sku || '').trim() ? l : { ...l, sku: (l.product_id ? byId.get(l.product_id) : byName.get(String(l.description || '').trim().toLowerCase())) || '' })) };
+}
+
 // create (or open) the proforma invoice of an order
 pi.post('/order/:oid', async (req, res) => {
   const { data: order } = await admin.from('orders').select('*, organizations(*)').eq('id', req.params.oid).maybeSingle();
@@ -139,8 +150,8 @@ pi.post('/order/:oid', async (req, res) => {
   const valid = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
   const { data: row, error } = await admin.from('proforma_invoices').insert({
     order_id: order.id, po_id: p?.id || null, created_by: req.user.id,
-    data: { buyer, lines: p?.lines?.length ? p.lines : (items || []).map(lineFromItem), currency: order.currency, incoterm: p?.incoterm || quote?.incoterm || '', lead_time_days: p?.lead_time_days || quote?.lead_time_days || null,
-      po_ref: p?.client?.ref || '', schedule: DEFAULT_SCHEDULE, payment_terms: company.payment_terms, bank: company.bank, notes: '', valid_until: valid },
+    data: await fillSkus({ buyer, lines: p?.lines?.length ? p.lines : (items || []).map(lineFromItem), currency: order.currency, incoterm: p?.incoterm || quote?.incoterm || '', lead_time_days: p?.lead_time_days || quote?.lead_time_days || null,
+      po_ref: p?.client?.ref || '', schedule: DEFAULT_SCHEDULE, payment_terms: company.payment_terms, bank: company.bank, notes: '', valid_until: valid }),
   }).select('id').single();
   if (error) return back(res, `/admin/orders/${order.id}`, { err: error.message });
   await log({ entityType: 'order', entityId: order.id, action: 'pi_created', actorId: req.user.id });
@@ -191,18 +202,18 @@ pi.get('/:id', async (req, res) => {
 pi.get('/:id/print', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
-  { const doc = piDocument(p, p.orders, await getCompany(admin)); res.render('admin/doc_print', { title: p.pi_no, doc, blocks: layoutSections(doc.sections), back: `/admin/pi/${p.id}`, pdfHref: `/admin/pi/${p.id}/pdf` }); }
+  { const doc = piDocument({ ...p, data: await fillSkus(p.data) }, p.orders, await getCompany(admin)); res.render('admin/doc_print', { title: p.pi_no, doc, blocks: layoutSections(doc.sections), back: `/admin/pi/${p.id}`, pdfHref: `/admin/pi/${p.id}/pdf` }); }
 });
 pi.get('/:id/pdf', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${p.pi_no}.pdf"` });
-  res.send(piPdf(p, p.orders, await getCompany(admin)));
+  res.send(piPdf({ ...p, data: await fillSkus(p.data) }, p.orders, await getCompany(admin)));
 });
 pi.post('/:id', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
-  const data = piData(req.body, p.data);
+  const data = await fillSkus(piData(req.body, p.data));
   if (!data.lines.length) return back(res, `/admin/pi/${p.id}`, { err: 'Keep at least one line with a quantity.' });
   await admin.from('proforma_invoices').update({ data, updated_at: new Date().toISOString() }).eq('id', p.id);
   back(res, `/admin/pi/${p.id}`, { msg: 'Saved.' });
@@ -212,7 +223,7 @@ pi.post('/:id', async (req, res) => {
 pi.post('/:id/send', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
-  const data = piData(req.body, p.data);
+  const data = await fillSkus(piData(req.body, p.data));
   if (!data.lines.length) return back(res, `/admin/pi/${p.id}`, { err: 'Keep at least one line with a quantity.' });
   const to = s(req.body.send_to, 300).split(/[,;\s]+/).filter(x => /@/.test(x));
   if (!to.length) { await admin.from('proforma_invoices').update({ data }).eq('id', p.id); return back(res, `/admin/pi/${p.id}`, { err: 'Enter the email address to send it to.' }); }
