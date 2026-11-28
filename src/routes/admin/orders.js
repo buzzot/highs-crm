@@ -104,7 +104,7 @@ r.get('/:id', async (req, res) => {
   const id = req.params.id;
   const [{ data: order }, { data: items }, { data: shipments }, { data: packing }, { data: events }, { data: suppliers }, { data: products }] = await Promise.all([
     admin.from('order_overview').select('*').eq('id', id).single(),
-    admin.from('order_items').select('*, products(id, name, sku)').eq('order_id', id),
+    admin.from('order_items').select('*, products(id, name, sku, unit_cost, cost_currency)').eq('order_id', id),
     admin.from('shipments').select('*, forwarders(name), freight_costs(amount, fx_to_order)').eq('order_id', id).order('created_at'),
     admin.from('packing_lists').select('*').eq('order_id', id).order('carton_no'),
     admin.from('activity_log').select('*, profiles(full_name, email)').eq('entity_type', 'order').eq('entity_id', id).order('created_at', { ascending: false }),

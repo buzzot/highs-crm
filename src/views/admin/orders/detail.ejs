@@ -39,39 +39,50 @@
 
 <div class="grid2">
   <div>
-    <div class="card">
-      <h2>Items</h2>
-      <table class="tbl">
-        <thead><tr><th>Description</th><th>HS</th><th>Qty</th><% if (items.some(i => i.target_unit_price != null)) { %><th class="right">Client target</th><% } %><th class="right">Unit cost <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Your cost: what you pay the factory for one piece. Starts from the product’s factory price. The client never sees it; it is used for your margin.</span></span></th><th class="right">Unit price <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">What the client pays you for one piece. This is the price on the invoice: total = qty × unit price.</span></span></th><th class="right">Landed / unit <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Unit price plus this item’s share of freight and other logistics costs. Compare it with unit cost to see your real margin.</span></span></th><th class="right">Total</th><th></th></tr></thead>
-        <tbody>
-        <% land.items.forEach(i => { %>
-          <tr>
-            <td><%= i.description %><% if (i.products) { %><div class="small"><a href="/admin/products/<%= i.products.id %>"><%= i.products.sku || 'product' %></a></div><% } else if (i.sku) { %><div class="small muted"><%= i.sku %></div><% } %>
-              <details class="rowedit"><summary class="link small">Edit</summary>
-                <form method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>" class="sub">
-                  <label>Description <input name="description" value="<%= i.description %>" required></label>
-                  <div class="row">
-                    <label>Qty <input name="quantity" type="number" min="0" step="1" value="<%= i.quantity %>" required></label>
-                    <label>Unit cost <input name="unit_cost" inputmode="decimal" value="<%= i.unit_cost ?? '' %>"></label>
-                    <label>Unit price <input name="unit_price" inputmode="decimal" value="<%= Number(i.unit_price) || '' %>" placeholder="0"></label>
-                    <label>HS code <input name="hs_code" value="<%= i.hs_code || '' %>"></label>
-                  </div>
-                  <button class="btn small primary">Save</button>
-                </form>
-              </details></td>
-            <td class="small"><%= i.hs_code || '—' %></td>
-            <td><%= i.quantity %><%= i.unit && i.unit !== 'pcs' ? ' ' + i.unit : '' %></td>
-            <% if (items.some(x => x.target_unit_price != null)) { %><td class="right muted"><%= i.target_unit_price != null ? fmt.money(i.target_unit_price, cur, 4) : '—' %></td><% } %>
-            <td class="right muted"><%= fmt.money(i.unit_cost, cur, 4) %></td>
-            <td class="right"><%= fmt.money(i.unit_price, cur, 4) %></td>
-            <td class="right" title="client price + share of logistics"><%= fmt.money(i.landed_unit_price, cur, 4) %></td>
-            <td class="right"><%= fmt.money(i.quantity * i.unit_price, cur) %></td>
-            <td class="right"><form method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>/delete" class="inline" onsubmit="return confirm('Remove item?')"><button class="link small danger">×</button></form></td>
+    <div class="card items2">
+      <% const hasTgt = items.some(x => x.target_unit_price != null); const nUnits = land.items.reduce((q, x) => q + Number(x.quantity || 0), 0);
+         const mg = (p, c) => (c == null || c === '' || !(Number(p) > 0)) ? null : (Number(p) - Number(c)) / Number(p) * 100;
+         const mcls = m => m == null ? '' : m <= 0 ? 'r' : m < 20 ? 'a' : 'g'; const mtxt = m => m == null ? '—' : (Math.round(m * 10) / 10).toFixed(1) + '%';
+         const totCost = land.items.reduce((q, x) => q + Number(x.quantity || 0) * Number(x.unit_cost || 0), 0); const totM = mg(order.subtotal, totCost); %>
+      <div class="ihead"><h2>Items</h2><span class="muted small"><%= land.items.length %> product<%= land.items.length === 1 ? '' : 's' %> · <%= nUnits %> units</span><span class="grow"></span>
+        <button type="button" class="btn small" id="tgLanded" aria-pressed="false">Show landed cost</button></div>
+      <div class="itwrap"><table class="tbl itbl" id="itemsTbl">
+        <thead><tr><th>Product</th><th class="right">Qty</th><% if (hasTgt) { %><th class="right">Client target</th><% } %><th class="right int">Unit cost <span class="ibadge" title="Internal — the client never sees this">🔒</span> <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Your cost: what you pay the factory for one piece. Starts from the product’s factory price. The client never sees it; it is used for your margin.</span></span></th><th class="right">Unit price <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">What the client pays you for one piece. This is the price on the invoice: total = qty × unit price.</span></span></th><th class="right lnd">Landed / unit <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Unit price plus this item’s share of freight and other logistics costs. Compare it with unit cost to see your real margin.</span></span></th><th class="right int">Margin <span class="ibadge" title="Internal — the client never sees this">🔒</span> <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">(Unit price − unit cost) ÷ unit price. Green from 20%, amber below 20%, red at or below zero. Shown to staff only.</span></span></th><th class="right">Total</th><th class="iact"></th></tr></thead>
+        <% land.items.forEach(i => { const m = mg(i.unit_price, i.unit_cost); const pr = i.products; const fp = pr && pr.unit_cost != null && (!pr.cost_currency || pr.cost_currency === cur) ? Number(pr.unit_cost) : null; const ini = (String(i.description || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '·').toUpperCase(); const f = 'ef-' + i.id; %>
+        <tbody class="irow" data-id="<%= i.id %>">
+          <tr class="iv">
+            <td><div class="prod"><div class="pth"><%= ini %></div><div><div class="nm"><%= i.description %></div>
+              <div class="chips"><% if (pr) { %><a class="chip" href="/admin/products/<%= pr.id %>"><b>SKU</b> <%= pr.sku || 'product' %></a><% } else if (i.sku) { %><span class="chip"><b>SKU</b> <%= i.sku %></span><% } %><% if (i.hs_code) { %><span class="chip"><b>HS</b> <%= i.hs_code %></span><% } else { %><span class="chip warn">HS missing</span><% } %></div></div></div></td>
+            <td class="right num"><%= i.quantity %><%= i.unit && i.unit !== 'pcs' ? ' ' + i.unit : '' %></td>
+            <% if (hasTgt) { %><td class="right num muted"><%= i.target_unit_price != null ? fmt.money(i.target_unit_price, cur, 4) : '—' %></td><% } %>
+            <td class="right num int muted"><%= i.unit_cost == null ? '—' : fmt.money(i.unit_cost, cur, 4) %></td>
+            <td class="right num"><%= fmt.money(i.unit_price, cur, 4) %></td>
+            <td class="right num lnd muted"><%= fmt.money(i.landed_unit_price, cur, 4) %></td>
+            <td class="right int"><span class="mpill <%= mcls(m) %>"><%= mtxt(m) %></span></td>
+            <td class="right num"><b><%= fmt.money(i.quantity * i.unit_price, cur) %></b></td>
+            <td class="iact"><button type="button" class="ib" data-edit title="Edit item" aria-label="Edit item">✎</button><form method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>/delete" class="inline" onsubmit="return confirm('Remove this item from the order?')"><button class="ib danger" title="Remove item" aria-label="Remove item">🗑</button></form></td>
           </tr>
-        <% }) %>
-        <tr class="total"><td colspan="<%= items.some(x => x.target_unit_price != null) ? 7 : 6 %>">Goods total · logistics spread <%= fmt.money(land.freightPerUnit, cur, 4) %>/unit over <%= land.qty %> units</td><td class="right"><%= fmt.money(order.subtotal, cur) %></td><td></td></tr>
+          <tr class="ie" hidden>
+            <td><div class="prod"><div class="pth"><%= ini %></div><input form="<%= f %>" class="t desc" name="description" value="<%= i.description %>" required aria-label="Description"></div></td>
+            <td class="right"><input form="<%= f %>" class="n w80" name="quantity" type="number" min="0" step="1" value="<%= i.quantity %>" required aria-label="Qty"></td>
+            <% if (hasTgt) { %><td class="right num muted"><%= i.target_unit_price != null ? fmt.money(i.target_unit_price, cur, 4) : '—' %></td><% } %>
+            <td class="right int"><input form="<%= f %>" class="n w110" name="unit_cost" inputmode="decimal" value="<%= i.unit_cost ?? '' %>" aria-label="Unit cost"></td>
+            <td class="right"><input form="<%= f %>" class="n w110" name="unit_price" inputmode="decimal" value="<%= Number(i.unit_price) || '' %>" placeholder="0" aria-label="Unit price"></td>
+            <td class="right num lnd muted">—</td>
+            <td class="right int"><span class="mpill <%= mcls(m) %>" data-m><%= mtxt(m) %></span></td>
+            <td class="right num"><b data-tot><%= fmt.money(i.quantity * i.unit_price, cur) %></b></td><td class="iact"></td>
+          </tr>
+          <tr class="ie2" hidden>
+            <td><div class="chips"><% if (pr) { %><span class="chip"><b>SKU</b> <%= pr.sku || '—' %></span><% } %><span class="chip hsedit"><b>HS</b><input form="<%= f %>" class="t" name="hs_code" value="<%= i.hs_code || '' %>" aria-label="HS code"></span></div></td>
+            <td></td><% if (hasTgt) { %><td></td><% } %>
+            <td class="right int"><% if (fp != null) { %><div class="hint">Factory price <%= fmt.money(fp, cur, 4) %> · <a href="#" data-use="unit_cost" data-v="<%= fp %>">use</a></div><% } %></td>
+            <td></td><td class="lnd"></td><td colspan="3" class="iactions"><button type="button" class="btn small" data-cancel>Cancel</button> <button form="<%= f %>" class="btn small primary">Save</button></td>
+          </tr>
         </tbody>
+        <% }) %>
+        <tfoot><tr class="total"><td colspan="<%= hasTgt ? 7 : 6 %>">Goods total <span class="muted small">· logistics <%= fmt.money(land.freightPerUnit, cur, 4) %>/unit over <%= land.qty %> units</span><span class="int muted small"> · est. margin <b class="mpill <%= mcls(totM) %>"><%= mtxt(totM) %></b></span></td><td class="right"><b><%= fmt.money(order.subtotal, cur) %></b></td><td></td></tr></tfoot>
       </table>
+      <% land.items.forEach(i => { %><form id="ef-<%= i.id %>" method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>"></form><% }) %>
       <details>
         <summary class="btn small">+ Add item</summary>
         <form method="post" action="/admin/orders/<%= order.id %>/items" class="sub">
@@ -312,6 +323,31 @@
     <%- include('../../partials/timeline', { events, created: { at: order.created_at, label: 'order created' } }) %>
   </div>
 </div>
+<script>
+  // Items table: edit a row in place, live margin, landed-cost toggle
+  (function () {
+    const tbl = document.getElementById('itemsTbl'); if (!tbl) return;
+    const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
+    let fmtc; try { const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: <%- JSON.stringify(cur) %> }); fmtc = n => f.format(n); } catch (e) { fmtc = n => n.toFixed(2); }
+    const set = (tb, on) => { tb.querySelectorAll('.iv').forEach(r => { r.hidden = on; }); tb.querySelectorAll('.ie,.ie2').forEach(r => { r.hidden = !on; }); tb.classList.toggle('editing', on); };
+    const calc = tb => {
+      const q = num(tb.querySelector('[name=quantity]').value) || 0, c = num(tb.querySelector('[name=unit_cost]').value), p = num(tb.querySelector('[name=unit_price]').value) || 0;
+      const m = tb.querySelector('[data-m]'), v = c == null || !(p > 0) ? null : (p - c) / p * 100;
+      m.textContent = v == null ? '—' : (Math.round(v * 10) / 10).toFixed(1) + '%'; m.className = 'mpill ' + (v == null ? '' : v <= 0 ? 'r' : v < 20 ? 'a' : 'g');
+      tb.querySelector('[data-tot]').textContent = fmtc(q * p);
+    };
+    tbl.addEventListener('click', e => {
+      const tb = e.target.closest('tbody.irow'); if (!tb) return;
+      if (e.target.closest('[data-edit]')) { tbl.querySelectorAll('tbody.editing').forEach(x => set(x, false)); set(tb, true); calc(tb); tb.querySelector('[name=quantity]').focus(); }
+      else if (e.target.closest('[data-cancel]')) { tb.querySelectorAll('input').forEach(i => { i.value = i.defaultValue; }); set(tb, false); }
+      else { const u = e.target.closest('[data-use]'); if (u) { e.preventDefault(); tb.querySelector('[name=' + u.dataset.use + ']').value = u.dataset.v; calc(tb); } }
+    });
+    tbl.addEventListener('input', e => { const tb = e.target.closest('tbody.irow'); if (tb && tb.classList.contains('editing')) calc(tb); });
+    tbl.addEventListener('keydown', e => { if (e.key === 'Escape') { const tb = e.target.closest('tbody.editing'); if (tb) tb.querySelector('[data-cancel]').click(); } });
+    const tg = document.getElementById('tgLanded');
+    if (tg) tg.addEventListener('click', () => { const on = !tbl.classList.contains('show-landed'); tbl.classList.toggle('show-landed', on); tg.setAttribute('aria-pressed', on); tg.textContent = on ? 'Hide landed cost' : 'Show landed cost'; });
+  })();
+</script>
 <script>
   // "+ Add new product…": create the product in place, select it and prefill cost and HS code
   (function () {
