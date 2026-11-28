@@ -3144,3 +3144,11 @@ label .db-info{width:15px;height:15px;font-size:10px;margin-left:3px;vertical-al
 .itbl input.w80{width:78px;padding-left:6px;padding-right:6px}.itbl input.w110{width:88px;padding-left:6px;padding-right:6px}
 .itbl tr.ie3>td{text-align:right;padding-top:2px;padding-bottom:12px}.itbl tr.ie3 .muted{margin-right:10px}.itbl tbody.editing>tr.ie2>td{border-bottom:0}
 .btn.disabled{opacity:.45;cursor:not-allowed;pointer-events:auto}.cd-actions form.inline{display:inline}
+
+/* proforma / document print view */
+.docbrand{display:flex;gap:14px;align-items:center}.doclogo{width:62px;height:62px;border-radius:8px;display:block}
+.docprint .plmeta{gap:2px 12px}.docprint .plmeta dd{font-weight:600}
+.docboxes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:6px;break-inside:avoid}.docboxes.one{grid-template-columns:1fr}
+.docbox{border:1px solid var(--line);border-radius:6px;padding:10px 13px;font-size:13px}.docbox .dblead{font-weight:700;font-size:14px}.docbox .dbsub{color:#44505f;margin-top:4px}
+.dbrows{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}.dbrows dt{color:var(--muted)}.dbrows dd{margin:0}.dbrows dd.full{grid-column:1 / -1}
+@media print{.doclogo{-webkit-print-color-adjust:exact;print-color-adjust:exact}.docbox{border-color:#d2d7de}}

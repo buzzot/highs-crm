@@ -3,6 +3,10 @@
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { GLYPHS, FONT_META } from './pdf-metrics.js';
+import { readPng } from './png.js';
+
+/** Read a PNG file once for use with Pdf.image(). */
+export const loadPng = file => readPng(readFileSync(file));
 
 const FONT_FILES = { regular: new URL('./fonts/pdf-regular.ttf', import.meta.url), bold: new URL('./fonts/pdf-bold.ttf', import.meta.url) };
 let fontCache = null;
@@ -73,7 +77,7 @@ const hexGids = (str, bold) => toGids(str, bold).map(g => g.toString(16).padStar
 const esc = bytes => Buffer.from(bytes).toString('latin1').replace(/([\\()])/g, '\\$1');
 
 export class Pdf {
-  constructor({ landscape = false } = {}) { this.w = landscape ? A4.h : A4.w; this.h = landscape ? A4.w : A4.h; this.pages = []; this.addPage(); }
+  constructor({ landscape = false } = {}) { this.w = landscape ? A4.h : A4.w; this.h = landscape ? A4.w : A4.h; this.pages = []; this.images = []; this.addPage(); }
   addPage() { this.pages.push([]); return this.pages.length; }
   get cur() { return this.pages[this.pages.length - 1]; }
   /** One line of text; x is left (or right edge with align:'right', centre with 'center'). */
@@ -85,6 +89,11 @@ export class Pdf {
   }
   line(x1, y1, x2, y2, { width = 0.6, color = [200, 205, 212] } = {}) {
     this.cur.push(`${num(width)} w ${rgb(color)} RG ${num(x1)} ${num(this.h - y1)} m ${num(x2)} ${num(this.h - y2)} l S`);
+  }
+  /** Draw a loaded PNG (see loadPng) with its top-left at x, y. */
+  image(img, x, y, w, h) {
+    let i = this.images.indexOf(img); if (i < 0) i = this.images.push(img) - 1;
+    this.cur.push(`q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(this.h - y - h)} cm /Im${i + 1} Do Q`);
   }
   rect(x, y, w, h, { fill = null, stroke = null, width = 0.6 } = {}) {
     const op = fill && stroke ? 'B' : fill ? 'f' : 'S';
@@ -113,11 +122,16 @@ export class Pdf {
       fontObjs[key] = add(`<< /Type /Font /Subtype /Type0 /BaseFont /${name} /Encoding /Identity-H /DescendantFonts [${cid} 0 R] /ToUnicode ${toUni} 0 R >>`);
     }
     const f1 = fontObjs.regular, f2 = fontObjs.bold;
+    const imgRefs = this.images.map(im => {
+      const smask = im.alpha ? add({ stream: deflateSync(im.alpha), dict: `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode` }) : null;
+      return add({ stream: deflateSync(im.rgb), dict: `/Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode${smask ? ` /SMask ${smask} 0 R` : ''}` });
+    });
+    const xobj = imgRefs.length ? ` /XObject << ${imgRefs.map((r, i) => `/Im${i + 1} ${r} 0 R`).join(' ')} >>` : '';
     const kids = [];
     for (const ops of this.pages) {
       const stream = Buffer.from(ops.join('\n'), 'latin1');
       const content = add({ stream });
-      const page = add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${num(this.w)} ${num(this.h)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R >>`);
+      const page = add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${num(this.w)} ${num(this.h)}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${xobj} >> /Contents ${content} 0 R >>`);
       kids.push(`${page} 0 R`);
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;

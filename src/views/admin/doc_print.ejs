@@ -19,8 +19,8 @@
 
 <div class="pldoc card docprint">
   <div class="plhead">
-    <div><div class="plbrand"><%= doc.seller.name %></div>
-      <% (doc.seller.lines || []).forEach(l => { %><div class="muted small"><%= l %></div><% }) %></div>
+    <div class="docbrand"><img class="doclogo" src="/img/lumi-logo.png" alt="" width="62" height="62"><div><div class="plbrand"><%= doc.seller.name %></div>
+      <% (doc.seller.lines || []).forEach(l => { %><div class="muted small"><%= l %></div><% }) %></div></div>
     <div class="docright"><div class="pltitle"><%= doc.title %></div>
       <dl class="plmeta"><dt>No.</dt><dd><%= doc.no %></dd><dt>Date</dt><dd><%= doc.date %></dd><% if (doc.status) { %><dt>Status</dt><dd><%= doc.status %></dd><% } %></dl></div>
   </div>
@@ -48,8 +48,13 @@
   </table>
 
   <div class="plfoot">
-    <% (doc.sections || []).filter(s => s.text && String(s.text).trim()).forEach(s => { %>
-      <div class="docsec"><span class="muted"><%= s.heading %></span><div class="pre"><%= s.text %></div></div>
+    <% (typeof blocks !== 'undefined' ? blocks : []).forEach(blk => { %>
+      <% if (blk.kind === 'text') { %><div class="docsec"><span class="doclabel"><%= blk.heading %></span><div class="pre"><%= blk.text %></div></div>
+      <% } else { %><div class="docboxes <%= blk.boxes.length === 1 ? 'one' : '' %>"><% blk.boxes.forEach(bx => { %>
+        <div class="docbox"><div class="doclabel"><%= bx.heading %></div>
+          <% if (bx.lead) { %><div class="dblead"><%= bx.lead %></div><% } %><% if (bx.sub) { %><div class="dbsub pre"><%= bx.sub %></div><% } %>
+          <% if (bx.rows) { %><dl class="dbrows"><% bx.rows.forEach(r => { %><% if (r.k) { %><dt><%= r.k %></dt><dd><%= r.v %></dd><% } else { %><dd class="full"><%= r.v %></dd><% } %><% }) %></dl><% } %></div>
+      <% }) %></div><% } %>
     <% }) %>
   </div>
 </div>

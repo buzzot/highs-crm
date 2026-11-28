@@ -1,4 +1,5 @@
 // Admin side of client purchase orders (review → approve → order) and proforma invoices (generate → send).
+import { layoutSections } from '../../lib/doc-layout.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
 import { log } from '../../lib/activity.js';
@@ -190,7 +191,7 @@ pi.get('/:id', async (req, res) => {
 pi.get('/:id/print', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
-  res.render('admin/doc_print', { title: p.pi_no, doc: piDocument(p, p.orders, await getCompany(admin)), back: `/admin/pi/${p.id}`, pdfHref: `/admin/pi/${p.id}/pdf` });
+  { const doc = piDocument(p, p.orders, await getCompany(admin)); res.render('admin/doc_print', { title: p.pi_no, doc, blocks: layoutSections(doc.sections), back: `/admin/pi/${p.id}`, pdfHref: `/admin/pi/${p.id}/pdf` }); }
 });
 pi.get('/:id/pdf', async (req, res) => {
   const p = await loadPi(req.params.id);

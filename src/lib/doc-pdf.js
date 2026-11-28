@@ -1,5 +1,10 @@
 // PDF layout shared by the Purchase Order and the Proforma Invoice.
-import { Pdf, A4, wrap, textWidth } from './pdf-write.js';
+import { Pdf, A4, wrap, textWidth, loadPng } from './pdf-write.js';
+import { roundCorners } from './png.js';
+import { layoutSections } from './doc-layout.js';
+
+let logoCache;
+const logo = () => { try { return logoCache ||= roundCorners(loadPng(new URL('../../public/img/lumi-logo.png', import.meta.url)), 24); } catch { return null; } };
 
 const INK = [27, 36, 48], MUTED = [102, 112, 128], LINE = [210, 215, 222], BRAND = [18, 94, 82], SOFT = [244, 246, 248];
 const M = 42, W = A4.w - 2 * M, BOTTOM = A4.h - 60;
@@ -23,33 +28,36 @@ export function renderDocument(d) {
   let y = M;
   const ensure = h => { if (y + h > BOTTOM) { pdf.addPage(); y = M; return true; } return false; };
 
-  // header: seller left, title right
-  pdf.text(d.seller.name || 'Lumi Trade', M, y, { size: 15, bold: true, color: BRAND });
+  // header: logo + seller left, title right
+  const lg = logo(), LG = 46, tx = lg ? M + LG + 12 : M;
+  if (lg) pdf.image(lg, M, y, LG, LG);
+  pdf.text(d.seller.name || 'Lumi Trade', tx, y + 1, { size: 15, bold: true, color: BRAND });
   let sy = y + 22;
-  for (const l of d.seller.lines || []) { for (const w of wrap(l, 260, 9)) { pdf.text(w, M, sy, { size: 8.5, color: MUTED }); sy += 11.5; } }
+  for (const l of d.seller.lines || []) { for (const w of wrap(l, 250, 9)) { pdf.text(w, tx, sy, { size: 8.5, color: MUTED }); sy += 11.5; } }
   pdf.text(d.title, M + W, y, { size: 17, bold: true, align: 'right', color: INK });
   pdf.text(d.no, M + W, y + 26, { size: 10, bold: true, align: 'right' });
   pdf.text(`Date: ${d.date}`, M + W, y + 41, { size: 8.5, color: MUTED, align: 'right' });
   if (d.status) pdf.text(d.status, M + W, y + 58, { size: 9, bold: true, color: BRAND, align: 'right' });
-  y = Math.max(sy, y + 74) + 8;
-  pdf.line(M, y, M + W, y, { width: 1, color: BRAND }); y += 14;
+  y = Math.max(sy, y + (lg ? LG : 0), y + 62) + 6;
+  pdf.line(M, y, M + W, y, { width: 1, color: BRAND }); y += 16;
 
-  // party box (left) and details (right)
-  const colW = (W - 20) / 2;
+  // party (left) and details (right): label and value sit close together
+  const colW = (W - 28) / 2;
   const boxTop = y;
   pdf.text(d.partyLabel.toUpperCase(), M, y, { size: 7.5, bold: true, color: MUTED }); let py = y + 14;
   pdf.text(d.party.name || '—', M, py, { size: 10, bold: true }); py += 14;
   for (const l of d.party.lines || []) { for (const w of wrap(l, colW, 9)) { pdf.text(w, M, py, { size: 9 }); py += 12; } }
-  const rx = M + colW + 20; let ry = y;
+  const rx = M + colW + 28; let ry = y;
+  const metaRows = (d.meta || []).filter(([, v]) => v != null && v !== '');
+  const kw = Math.min(110, Math.max(48, ...metaRows.map(([k]) => textWidth(k, 9) + 14)));
   pdf.text('DETAILS', rx, ry, { size: 7.5, bold: true, color: MUTED }); ry += 14;
-  for (const [k, v] of d.meta || []) {
-    if (v == null || v === '') continue;
-    const vl = wrap(String(v), colW - 105, 9);
+  for (const [k, v] of metaRows) {
+    const vl = wrap(String(v), colW - kw, 9, true);
     pdf.text(k, rx, ry, { size: 9, color: MUTED });
-    vl.forEach((t, i) => pdf.text(t, rx + 105, ry + i * 12, { size: 9 }));
-    ry += Math.max(1, vl.length) * 12 + 2;
+    vl.forEach((t, i) => pdf.text(t, rx + kw, ry + i * 12, { size: 9, bold: true }));
+    ry += Math.max(1, vl.length) * 12 + 1;
   }
-  y = Math.max(py, ry, boxTop + 40) + 14;
+  y = Math.max(py, ry, boxTop + 40) + 12;
 
   // items table
   const cols = { n: M + 6, desc: M + 30, qty: M + W - 205, price: M + W - 120, amt: M + W - 8 };
@@ -86,14 +94,42 @@ export function renderDocument(d) {
   pdf.text(money(total, d.currency), M + W - 10, y + 7, { size: 10, bold: true, color: [255, 255, 255], align: 'right' });
   y += 44;
 
-  // text sections
-  for (const s of d.sections || []) {
-    if (!s.text || !String(s.text).trim()) continue;
-    const lines = wrap(String(s.text), W, 9);
-    ensure(30);
-    pdf.text(s.heading.toUpperCase(), M, y, { size: 7.5, bold: true, color: MUTED }); y += 14;
-    for (const t of lines) { if (ensure(14)) { /* continues on next page */ } pdf.text(t, M, y, { size: 9, color: [60, 70, 84] }); y += 12; }
-    y += 10;
+  // payment + bank boxes (side by side) and plain text sections
+  for (const blk of layoutSections(d.sections)) {
+    if (blk.kind === 'text') {
+      const lines = wrap(blk.text, W, 9);
+      ensure(30);
+      pdf.text(blk.heading.toUpperCase(), M, y, { size: 7.5, bold: true, color: MUTED }); y += 14;
+      for (const t of lines) { ensure(14); pdf.text(t, M, y, { size: 9, color: [60, 70, 84] }); y += 12; }
+      y += 10; continue;
+    }
+    const n2 = blk.boxes.length, bw = n2 === 2 ? (W - 16) / 2 : W, pad = 11, inner = bw - 2 * pad;
+    const measure = b => {
+      const items = [];
+      if (b.lead) for (const t of wrap(b.lead, inner, 10, true)) items.push({ t, size: 10, bold: true, step: 13 });
+      if (b.sub) for (const t of wrap(b.sub, inner, 9)) items.push({ t, size: 9, color: [68, 80, 95], step: 12, gap: b.lead && !items.some(i => i.sub) ? 4 : 0, sub: true });
+      for (const r of b.rows || []) {
+        const vl = wrap(r.v, inner - (r.k ? 88 : 0), 9);
+        vl.forEach((t, i) => items.push({ t, size: 9, k: i === 0 ? r.k : '', x: r.k ? 88 : 0, step: 12 }));
+      }
+      return items;
+    };
+    const meas = blk.boxes.map(measure);
+    const hgt = Math.max(...meas.map(it => it.reduce((a, i) => a + i.step + (i.gap || 0), 0))) + 2 * pad + 14;
+    ensure(hgt + 8);
+    blk.boxes.forEach((b, bi) => {
+      const bx = M + bi * (bw + 16);
+      pdf.rect(bx, y, bw, hgt, { stroke: LINE });
+      pdf.text(b.heading.toUpperCase(), bx + pad, y + pad, { size: 7.5, bold: true, color: MUTED });
+      let by = y + pad + 15;
+      for (const i of meas[bi]) {
+        by += i.gap || 0;
+        if (i.k) pdf.text(i.k, bx + pad, by, { size: 9, color: MUTED });
+        pdf.text(i.t, bx + pad + (i.x || 0), by, { size: i.size, bold: !!i.bold, color: i.color || INK });
+        by += i.step;
+      }
+    });
+    y += hgt + 14;
   }
 
   // footer with page numbers on every page
