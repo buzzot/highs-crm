@@ -76,12 +76,13 @@
             <td><div class="chips"><% if (pr) { %><span class="chip"><b>SKU</b> <%= pr.sku || '—' %></span><% } %><span class="chip hsedit"><b>HS</b><input form="<%= f %>" class="t" name="hs_code" value="<%= i.hs_code || '' %>" aria-label="HS code"></span></div></td>
             <td></td><% if (hasTgt) { %><td></td><% } %>
             <td class="right int"><% if (fp != null) { %><div class="hint">Factory price <%= fmt.money(fp, cur, 4) %> · <a href="#" data-use="unit_cost" data-v="<%= fp %>">use</a></div><% } %></td>
-            <td></td><td class="lnd"></td><td colspan="3" class="iactions"><button type="button" class="btn small" data-cancel>Cancel</button> <button form="<%= f %>" class="btn small primary">Save</button></td>
+            <td></td><td class="lnd"></td><td colspan="3"></td>
           </tr>
+          <tr class="ie3" hidden><td colspan="<%= hasTgt ? 9 : 8 %>" class="iactions"><span class="muted small">Saving updates the order total and margin.</span> <button type="button" class="btn small" data-cancel>Cancel</button> <button form="<%= f %>" class="btn small primary">Save changes</button></td></tr>
         </tbody>
         <% }) %>
         <tfoot><tr class="total"><td colspan="<%= hasTgt ? 7 : 6 %>">Goods total <span class="muted small">· logistics <%= fmt.money(land.freightPerUnit, cur, 4) %>/unit over <%= land.qty %> units</span><span class="int muted small"> · est. margin <b class="mpill <%= mcls(totM) %>"><%= mtxt(totM) %></b></span></td><td class="right"><b><%= fmt.money(order.subtotal, cur) %></b></td><td></td></tr></tfoot>
-      </table>
+      </table></div>
       <% land.items.forEach(i => { %><form id="ef-<%= i.id %>" method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>"></form><% }) %>
       <details>
         <summary class="btn small">+ Add item</summary>
@@ -328,8 +329,8 @@
   (function () {
     const tbl = document.getElementById('itemsTbl'); if (!tbl) return;
     const num = v => { const n = parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
-    let fmtc; try { const f = new Intl.NumberFormat('en-US', { style: 'currency', currency: <%- JSON.stringify(cur) %> }); fmtc = n => f.format(n); } catch (e) { fmtc = n => n.toFixed(2); }
-    const set = (tb, on) => { tb.querySelectorAll('.iv').forEach(r => { r.hidden = on; }); tb.querySelectorAll('.ie,.ie2').forEach(r => { r.hidden = !on; }); tb.classList.toggle('editing', on); };
+    let fmtc; try { const f = new Intl.NumberFormat('en-US', { style: 'currency', currencyDisplay: 'narrowSymbol', currency: <%- JSON.stringify(cur) %> }); fmtc = n => f.format(n); } catch (e) { fmtc = n => n.toFixed(2); }
+    const set = (tb, on) => { tb.querySelectorAll('.iv').forEach(r => { r.hidden = on; }); tb.querySelectorAll('.ie,.ie2,.ie3').forEach(r => { r.hidden = !on; }); tb.classList.toggle('editing', on); };
     const calc = tb => {
       const q = num(tb.querySelector('[name=quantity]').value) || 0, c = num(tb.querySelector('[name=unit_cost]').value), p = num(tb.querySelector('[name=unit_price]').value) || 0;
       const m = tb.querySelector('[data-m]'), v = c == null || !(p > 0) ? null : (p - c) / p * 100;
