@@ -55,6 +55,9 @@ export function poDocument(po, company, { quoteRef } = {}) {
 
 export function scheduleText(d, pi) {
   const rows = withAmounts(d.schedule, totalOf(piLines(d)));
+  const money = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // one full payment: the "Payment terms" line above already says when and how much in words, so only the amount (and date) is added here
+  if (rows.length === 1 && Math.round(Number(rows[0].percent)) === 100) return `Total ${d.currency} ${money(rows[0].amount)}${rows[0].due ? ' · due ' + day(rows[0].due + 'T12:00:00') : ''}`;
   return rows.map(x => `${x.label} ${Number(x.percent)}% · ${d.currency} ${Number(x.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${x.due ? ' · due ' + day(x.due + 'T12:00:00') : ''}`).join('\n') || null;
 }
 
