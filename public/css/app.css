@@ -3143,3 +3143,4 @@ label .db-info{width:15px;height:15px;font-size:10px;margin-left:3px;vertical-al
 .itbl input.w80{width:64px}.itbl input.w110{width:84px}.itbl input.desc{min-width:0;width:100%}.itbl tbody.editing .prod{min-width:150px}.itbl .chip.hsedit input{width:96px}.itbl .iactions{white-space:nowrap}
 .itbl input.w80{width:78px;padding-left:6px;padding-right:6px}.itbl input.w110{width:88px;padding-left:6px;padding-right:6px}
 .itbl tr.ie3>td{text-align:right;padding-top:2px;padding-bottom:12px}.itbl tr.ie3 .muted{margin-right:10px}.itbl tbody.editing>tr.ie2>td{border-bottom:0}
+.btn.disabled{opacity:.45;cursor:not-allowed;pointer-events:auto}.cd-actions form.inline{display:inline}

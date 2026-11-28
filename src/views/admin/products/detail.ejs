@@ -37,6 +37,10 @@
   <div class="cd-actions">
     <a class="btn" href="<%= EDIT() %>">Edit product</a>
     <a class="btn primary" href="/admin/pricing/quotes/new?product_id=<%= p.id %>">Quote this</a>
+    <% if (typeof canDelete !== 'undefined' && canDelete) { const used = [[orders.length, 'order'], [quotes.length, 'quote'], [pos.length, 'purchase order']].filter(u => u[0]).map(u => u[0] + ' ' + u[1] + (u[0] > 1 ? 's' : '')); %>
+      <% if (used.length) { %><span class="btn danger-outline disabled" aria-disabled="true" title="Used in <%= used.join(', ') %>. Remove the product from them first.">Delete</span>
+      <% } else { %><form method="post" action="/admin/products/delete" class="inline" onsubmit="return confirm('Delete this product?\n\nIts photos and documents are deleted too. This cannot be undone.')"><input type="hidden" name="ids" value="<%= p.id %>"><button class="btn danger-outline">Delete</button></form><% } %>
+    <% } %>
   </div>
 </header>
 
