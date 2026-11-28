@@ -53,14 +53,15 @@ r.get('/', async (req, res) => {
 
 // ---- generate POs from an order: lines grouped by supplier ----
 async function newContext(orderId) {
-  const [{ data: order }, { data: items }, { data: suppliers }, { data: existing }, { data: products }] = await Promise.all([
+  const [{ data: order }, { data: items, error: itemsErr }, { data: suppliers }, { data: existing }, { data: products }] = await Promise.all([
     admin.from('orders').select('id, order_no, currency, expected_ship_date, organizations(name)').eq('id', orderId).maybeSingle(),
-    admin.from('order_items').select('id, product_id, description, quantity, unit_cost, products(id, name, sku, supplier_id, unit_cost, cost_currency)').eq('order_id', orderId).order('created_at'),
+    admin.from('order_items').select('id, product_id, description, quantity, unit_cost, products(id, name, sku, supplier_id, unit_cost, cost_currency)').eq('order_id', orderId),
     admin.from('suppliers').select('id, name, email, payment_terms').order('name'),
     admin.from('supplier_pos').select('id, ref, status, lines, suppliers(name)').eq('order_id', orderId).neq('status', 'cancelled'),
     admin.from('products').select('id, name, sku, supplier_id, unit_cost, cost_currency'),
   ]);
   if (!order) return null;
+  if (itemsErr) throw new Error('Could not read the order items: ' + itemsErr.message);
   const byName = new Map((products || []).map(p => [String(p.name).trim().toLowerCase(), p]));
   const taken = new Set((existing || []).flatMap(p => (p.lines || []).map(l => l.order_item_id).filter(Boolean)));
   const rows = (items || []).map(it => {
