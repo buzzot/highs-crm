@@ -109,7 +109,7 @@ r.get('/:id', async (req, res) => {
     admin.from('packing_lists').select('*').eq('order_id', id).order('carton_no'),
     admin.from('activity_log').select('*, profiles(full_name, email)').eq('entity_type', 'order').eq('entity_id', id).order('created_at', { ascending: false }),
     admin.from('suppliers').select('id, name').order('name'),
-    admin.from('products').select('id, name, sku, hs_code').order('name'),
+    admin.from('products').select('id, name, sku, hs_code, unit_cost, cost_currency').order('name'),
   ]);
   if (!order) return notFound(res, 'Order');
   const shipIds = (shipments || []).map(s => s.id);
@@ -250,6 +250,10 @@ r.post('/:id/items', async (req, res) => {
   if (b.product_id && !b.description) {
     const { data: p } = await admin.from('products').select('name, hs_code').eq('id', b.product_id).single();
     b.description = p?.name; b.hs_code ||= p?.hs_code;
+  }
+  if (b.product_id && (b.unit_cost == null || b.unit_cost === '')) {   // unit cost defaults to the product's factory price when it is in the order currency
+    const [{ data: p }, { data: o }] = await Promise.all([admin.from('products').select('unit_cost, cost_currency').eq('id', b.product_id).single(), admin.from('orders').select('currency').eq('id', req.params.id).single()]);
+    if (p?.unit_cost != null && (!p.cost_currency || p.cost_currency === o?.currency)) b.unit_cost = p.unit_cost;
   }
   if (!b.description) return back(res, `/admin/orders/${req.params.id}`, { err: 'Choose a product or type a description for the item.' });
   const { error } = await admin.from('order_items').insert({ ...b, order_id: req.params.id });

@@ -23,6 +23,7 @@ import documents from './documents.js';
 import orders from './orders.js';
 import report from './report.js';
 import { po as poRoutes, pi as piRoutes } from './po.js';
+import { checkApiKey } from '../../lib/ai.js';
 import { FEATURES, costOf, clearPriceCache, getPrices } from '../../lib/ai-usage.js';
 
 const r = Router();
@@ -211,6 +212,9 @@ r.get('/ai-usage', requireAdmin, async (req, res) => {
     totals: { today: sum(list.filter(x => day(x.created_at) === today)), week: sum(list.filter(x => x.created_at >= new Date(Date.now() - 7 * 864e5).toISOString())), month: sum(list) },
     byFeature: group(x => x.feature), byUser: group(x => x.who), byModel: group(x => x.model || '—'), days, recent: list.slice(0, 60),
     msg: req.query.msg,
+    keyCheck: req.query.keycheck ? await checkApiKey() : null,
+    keyTail: process.env.ANTHROPIC_API_KEY ? '…' + process.env.ANTHROPIC_API_KEY.slice(-4) : '',
+    lastCall: list[0] || null, lastOk: list.find(x => x.ok) || null, lastFail: list.find(x => !x.ok) || null,
   });
 });
 r.post('/ai-usage/prices', requireAdmin, async (req, res) => {

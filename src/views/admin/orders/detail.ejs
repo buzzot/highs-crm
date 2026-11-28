@@ -42,7 +42,7 @@
     <div class="card">
       <h2>Items</h2>
       <table class="tbl">
-        <thead><tr><th>Description</th><th>HS</th><th>Qty</th><% if (items.some(i => i.target_unit_price != null)) { %><th class="right">Client target</th><% } %><th class="right">Unit cost</th><th class="right">Unit price</th><th class="right">Landed / unit</th><th class="right">Total</th><th></th></tr></thead>
+        <thead><tr><th>Description</th><th>HS</th><th>Qty</th><% if (items.some(i => i.target_unit_price != null)) { %><th class="right">Client target</th><% } %><th class="right">Unit cost <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Your cost: what you pay the factory for one piece. Starts from the product’s factory price. The client never sees it; it is used for your margin.</span></span></th><th class="right">Unit price <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">What the client pays you for one piece. This is the price on the invoice: total = qty × unit price.</span></span></th><th class="right">Landed / unit <span class="db-info tip-r" tabindex="0" role="note">i<span class="tip">Unit price plus this item’s share of freight and other logistics costs. Compare it with unit cost to see your real margin.</span></span></th><th class="right">Total</th><th></th></tr></thead>
         <tbody>
         <% land.items.forEach(i => { %>
           <tr>
@@ -76,7 +76,7 @@
         <summary class="btn small">+ Add item</summary>
         <form method="post" action="/admin/orders/<%= order.id %>/items" class="sub">
           <div class="row">
-            <label class="grow2">Product <select data-picker="Product" name="product_id"><option value="">— custom item —</option><% products.forEach(p => { %><option value="<%= p.id %>"><%= p.name %><%= p.sku ? ' · ' + p.sku : '' %></option><% }) %><option value="__new">+ Add new product…</option></select></label>
+            <label class="grow2">Product <select data-picker="Product" name="product_id"><option value="">— custom item —</option><% products.forEach(p => { %><option value="<%= p.id %>" data-cost="<%= p.unit_cost ?? '' %>" data-cur="<%= p.cost_currency || '' %>"><%= p.name %><%= p.sku ? ' · ' + p.sku : '' %></option><% }) %><option value="__new">+ Add new product…</option></select></label>
             <label class="grow2">Description <input name="description" placeholder="defaults to product name"></label>
           </div>
           <div class="newsup" id="newProd" hidden>
@@ -95,8 +95,8 @@
           </div>
           <div class="row">
             <label>Qty <input type="number" name="quantity" min="1" required></label>
-            <label>Unit cost (<%= cur %>) <input type="number" step="0.0001" name="unit_cost"></label>
-            <label>Unit price (<%= cur %>) <input type="number" step="0.0001" name="unit_price" required></label>
+            <label>Unit cost (<%= cur %>) <span class="db-info" tabindex="0" role="note">i<span class="tip">Your cost: what you pay the factory for one piece. Starts from the product’s factory price. The client never sees it; it is used for your margin.</span></span> <input type="number" step="0.0001" name="unit_cost"></label>
+            <label>Unit price (<%= cur %>) <span class="db-info" tabindex="0" role="note">i<span class="tip">What the client pays you for one piece. This is the price on the invoice: total = qty × unit price.</span></span> <input type="number" step="0.0001" name="unit_price" required></label>
             <label>HS code <input name="hs_code"></label>
           </div>
           <button class="btn primary">Add</button>
@@ -320,7 +320,8 @@
     const $ = id => document.getElementById(id), f = n => form.querySelector('[name=' + n + ']'); let prev = sel.value;
     const err = t => { const e = $('np_err'); e.hidden = !t; e.textContent = t || ''; };
     const close = () => { box.hidden = true; err(''); if (sel.value === '__new') sel.value = prev; };
-    sel.addEventListener('change', () => { if (sel.value === '__new') { box.hidden = false; $('np_name').focus(); } else { prev = sel.value; box.hidden = true; } });
+    sel.addEventListener('change', () => { if (sel.value === '__new') { box.hidden = false; $('np_name').focus(); } else { prev = sel.value; box.hidden = true; const o = sel.selectedOptions[0], c = f('unit_cost');
+      if (o && o.dataset.cost && c && !c.value && (!o.dataset.cur || o.dataset.cur === <%- JSON.stringify(cur) %>)) c.value = o.dataset.cost; } });
     $('np_cancel').addEventListener('click', close);
     $('np_save').addEventListener('click', async () => {
       const name = $('np_name').value.trim(); if (!name) return err('Enter the product name.');

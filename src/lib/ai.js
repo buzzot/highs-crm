@@ -152,6 +152,23 @@ export async function summarizeRequest(request, requestId = null) {
 // ---------------------------------------------------------------------------------------------
 export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY;
 
+/** Is the Anthropic key set and accepted? Uses the free "list models" endpoint, so it costs no tokens. Never throws. */
+export async function checkApiKey() {
+  const key = process.env.ANTHROPIC_API_KEY || '';
+  const base = { model: MODEL, tail: key ? '…' + key.slice(-4) : '', checkedAt: new Date().toISOString() };
+  if (!key) return { ...base, state: 'missing', detail: 'ANTHROPIC_API_KEY is not set on the server.' };
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key.trim(), 'anthropic-version': '2023-06-01' }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) return { ...base, state: 'ok', detail: 'The key is valid and accepted by Anthropic.' };
+    let msg = ''; try { msg = (await r.json())?.error?.message || ''; } catch {}
+    if (r.status === 401) return { ...base, state: 'bad', detail: 'Anthropic rejected the key (' + (msg || 'invalid x-api-key') + '). Create a new key in the Anthropic Console and update it in Railway.' };
+    if (r.status === 403) return { ...base, state: 'bad', detail: 'The key has no permission (' + (msg || '403') + ').' };
+    return { ...base, state: 'warn', detail: 'Anthropic answered ' + r.status + (msg ? ': ' + msg : '') + '.' };
+  } catch (e) {
+    return { ...base, state: 'warn', detail: 'Could not reach Anthropic (' + (e.name === 'TimeoutError' ? 'timed out' : e.message) + ').' };
+  }
+}
+
 const numOrNull = { type: ['number', 'null'] };
 const strOrNull = { type: ['string', 'null'] };
 const PRODUCT_SCHEMA = {

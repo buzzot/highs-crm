@@ -430,7 +430,7 @@ export const pages = {
     const fm = monthBuckets([{ date: d(-3), revenue: 13300, profit: 2500 }, { date: d(-40), revenue: 18300, profit: 3500 }, { date: d(-70), revenue: 0, profit: 640 }], 6);
     return base(staffUser, '/admin/report', { title: 'Report', ...rep, status: 'active', fin: { period: 30, periods: { 30: 'Last 30 days', 90: 'Last 90 days', 365: 'Last 12 months' }, months: fm, scale: niceScale(18300), compact, orderCurs: ['USD', 'EUR'], kpi: { revenue: 13300, profit: 2500, cashOnly: 1 } } });
   })(),
-  'admin/ai_usage': base(staffUser, '/admin/ai-usage', { title: 'AI usage', missing: false, msg: null, prices: { input_per_m: 1, output_per_m: 5 }, features: { product_compare: 'Product compare', quote_check: 'Quote check' },
+  'admin/ai_usage': base(staffUser, '/admin/ai-usage', { title: 'AI usage', missing: false, msg: null, keyCheck: null, keyTail: '…abcd', lastCall: null, lastOk: null, lastFail: null, prices: { input_per_m: 1, output_per_m: 5 }, features: { product_compare: 'Product compare', quote_check: 'Quote check' },
     totals: { today: { calls: 2, failed: 0, input: 7800, output: 568, total: 8368, cost: 0.0106 }, week: { calls: 9, failed: 1, input: 40000, output: 3000, total: 43000, cost: 0.055 }, month: { calls: 30, failed: 1, input: 160000, output: 12000, total: 172000, cost: 0.22 } },
     byFeature: [{ key: 'product_compare', calls: 4, failed: 0, input: 15600, output: 1136, total: 16736, cost: 0.02 }, { key: 'quote_check', calls: 5, failed: 1, input: 9000, output: 900, total: 9900, cost: 0.0135 }],
     byUser: [{ key: 'Anna Lee', calls: 9, total: 26636, cost: 0.0335 }], byModel: [{ key: 'claude-haiku-5-5', calls: 9, total: 26636 }],

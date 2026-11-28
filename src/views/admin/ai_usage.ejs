@@ -9,6 +9,26 @@
 <div class="pagehead">
   <div><h1>AI usage</h1><p class="muted">Every AI call — quote checks, sourcing briefs, product imports and comparisons — with the tokens it used. Last 30 days.</p></div>
 </div>
+
+<%
+  const kc = keyCheck, st = kc ? kc.state : (!keyTail ? 'missing' : (lastCall && !lastCall.ok && /401|authentication|x-api-key/i.test(lastCall.error || '') ? 'bad' : (lastCall ? (lastCall.ok ? 'ok' : 'warn') : 'unknown')));
+  const stLabel = { ok: 'Working', bad: 'Key rejected', missing: 'Not set', warn: 'Needs attention', unknown: 'Not checked yet' }[st];
+  const stCls = { ok: 'ok', bad: 'bad', missing: 'bad', warn: 'warn', unknown: '' }[st];
+  const when = d => d ? fmt.datetime(d.created_at || d) : '—';
+%>
+<div class="card keycard">
+  <div class="keyrow">
+    <div>
+      <h2 style="margin:0 0 4px">API key</h2>
+      <span class="badge <%= stCls %>"><%= stLabel %></span>
+      <% if (keyTail) { %><span class="muted small"> &nbsp;key ending <code><%= keyTail %></code></span><% } %>
+    </div>
+    <form method="get" action="/admin/ai-usage"><input type="hidden" name="keycheck" value="1"><button class="btn secondary" type="submit">Check now</button></form>
+  </div>
+  <% if (kc) { %><p class="small" style="margin:8px 0 0"><%= kc.detail %> <span class="muted">Checked just now · free, uses no tokens.</span></p><% } %>
+  <% if (!kc && st === 'bad') { %><p class="small" style="margin:8px 0 0">The last AI call failed with an authentication error. Update the key in Railway, then press Check now.</p><% } %>
+  <p class="muted small" style="margin:8px 0 0">Model <code><%= lastCall && lastCall.model || 'default' %></code> · last successful call <%= lastOk ? when(lastOk) : 'none in the last 30 days' %><% if (lastFail && (!lastOk || lastFail.created_at > lastOk.created_at)) { %> · last failure <%= when(lastFail) %><% } %></p>
+</div>
 <% if (missing) { %><div class="alert warn">Usage is not being recorded yet — run <code>supabase/migrations/0013_ai_usage.sql</code> in Supabase.</div><% } %>
 
 <div class="kpis">
