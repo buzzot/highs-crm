@@ -5,7 +5,7 @@
           [sendUrl] = '/admin/documents/send' — adds tick boxes + a "Send by email" dialog (needs [clientEmails] = [{ email, label }], [sends] = { documentId: [rows] } for the history)
           [chipActions] = { kind: { post: '/url' } | { file: true } } — makes a missing chip a button: post = generate the document, file = pick a file to attach
 %>
-<% const _kinds = (typeof kinds !== 'undefined' && kinds) || ['product_photo','packing_photo','proforma_invoice','commercial_invoice','packing_list','bill_of_lading','airway_bill','export_declaration','certificate','qc_report','other']; %>
+<% const _kinds = (typeof kinds !== 'undefined' && kinds) || ['product_photo','packing_photo','proforma_invoice','commercial_invoice','packing_list','bill_of_lading','airway_bill','export_declaration','certificate','qc_report','factory_invoice','other']; %>
 <% const _photos = docs.filter(d => (d.mime_type || '').startsWith('image/')); const _files = docs.filter(d => !(d.mime_type || '').startsWith('image/')); %>
 <% const _check = (typeof checklist !== 'undefined' && checklist) || []; const _canSend = typeof sendUrl !== 'undefined' && !!sendUrl; const _sends = (typeof sends !== 'undefined' && sends) || {}; const _cl = (typeof clientEmails !== 'undefined' && clientEmails) || []; const _have = new Set(docs.map(d => d.kind)); %>
 <% const _ext = t => ((String(t || '').match(/\.([a-z0-9]{2,4})$/i) || [])[1] || 'file').toUpperCase(); %>
@@ -59,7 +59,7 @@
           <% (_sends[d.id] || []).forEach(x => { %><div class="dsent">✉ Sent <time class="localtime" datetime="<%= x.sent_at %>"><%= fmt.datetime(x.sent_at) %></time> → <%= (x.to_emails || []).join(', ') %></div><% }) %>
         </div>
         <div class="dact">
-          <form method="post" action="/admin/documents/<%= d.id %>/toggle" class="inline"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="vis <%= d.client_visible ? 'on' : '' %>" title="Click to toggle client visibility"><%= d.client_visible ? 'Client sees' : 'Internal' %></button></form>
+          <% if (d.kind === 'factory_invoice' || d.kind === 'cargo_photo' || d.kind === 'cargo_draft') { %><span class="vis" title="Never shown to the client">Internal only</span><% } else { %><form method="post" action="/admin/documents/<%= d.id %>/toggle" class="inline"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="vis <%= d.client_visible ? 'on' : '' %>" title="Click to toggle client visibility"><%= d.client_visible ? 'Client sees' : 'Internal' %></button></form><% } %>
           <form method="post" action="/admin/documents/<%= d.id %>/delete" class="inline" onsubmit="return confirm('Delete this file?')"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="iconbtn danger" title="Delete">×</button></form>
         </div>
       </li>
@@ -84,7 +84,7 @@
       </div>
     </div>
     <div class="row between upfoot">
-      <label class="check"><input type="checkbox" name="client_visible" <%= (typeof defaultVisible === 'undefined' || defaultVisible) ? 'checked' : '' %>> Visible to client</label>
+      <label class="check"><input type="checkbox" name="client_visible" <%= (typeof defaultVisible !== 'undefined' && defaultVisible) ? 'checked' : '' %>> Visible to client</label>
       <button class="btn">Upload</button>
     </div>
   </form>

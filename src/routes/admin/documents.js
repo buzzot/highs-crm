@@ -7,7 +7,7 @@ import { sendEmail } from '../../lib/mailer.js';
 import { documentsEmail } from '../../lib/email-templates.js';
 import { getCompany } from '../../lib/purchase.js';
 import { log } from '../../lib/activity.js';
-import { bool, back, DOC_KINDS, INTERNAL_KINDS } from '../../lib/util.js';
+import { bool, back, DOC_KINDS, NEVER_CLIENT_KINDS } from '../../lib/util.js';
 import { localizeEmail } from '../../lib/i18n.js';
 import { orderLang } from '../../lib/lang.js';
 
@@ -23,7 +23,7 @@ r.post('/upload', upload.array('files', 20), async (req, res) => {
   if (!ENTITIES.includes(entity_type) || !entity_id) return back(res, to, { err: 'Invalid upload target.' });
   if (!req.files?.length) return back(res, to, { err: 'Choose at least one file.' });
   const k = DOC_KINDS.includes(kind) ? kind : 'other';
-  const visible = INTERNAL_KINDS.includes(k) ? false : bool(client_visible);
+  const visible = NEVER_CLIENT_KINDS.includes(k) ? false : bool(client_visible);
   for (const file of req.files) {
     await uploadDocument({
       file, entityType: entity_type, entityId: entity_id, kind: k,
@@ -51,6 +51,7 @@ r.post('/send', async (req, res) => {
   if (!emails.length) return back(res, to, { err: 'Choose the client or type an email address to send to.' });
   const { data: docs } = await admin.from('documents').select('*').in('id', ids).eq('entity_type', entity_type).eq('entity_id', entity_id);
   if (!docs?.length) return back(res, to, { err: 'Those documents were not found.' });
+  if (docs.some(d => d.kind === 'factory_invoice')) return back(res, to, { err: 'Factory invoices are internal and can never be sent to a client — untick them.' });
   let order = null;
   if (entity_type === 'shipment') {
     const { data: sh } = await admin.from('shipments').select('order_id').eq('id', entity_id).maybeSingle();
@@ -112,7 +113,7 @@ r.get('/:id/download', async (req, res) => {
 
 r.post('/:id/toggle', async (req, res) => {
   const { data: doc } = await admin.from('documents').select('client_visible, kind').eq('id', req.params.id).single();
-  if (doc && !INTERNAL_KINDS.includes(doc.kind)) await admin.from('documents').update({ client_visible: !doc.client_visible }).eq('id', req.params.id);
+  if (doc && !NEVER_CLIENT_KINDS.includes(doc.kind)) await admin.from('documents').update({ client_visible: !doc.client_visible }).eq('id', req.params.id);
   back(res, safeBack(req.body.redirect));
 });
 

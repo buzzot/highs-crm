@@ -11,7 +11,7 @@ export async function uploadDocument({ file, entityType, entityId, kind = 'other
   if (error) throw error;
   const { data, error: dErr } = await admin.from('documents').insert({
     entity_type: entityType, entity_id: entityId, kind, title: healText(title || file.originalname),
-    storage_path: path, mime_type: file.mimetype, size_bytes: file.size, client_visible: clientVisible, uploaded_by: uploadedBy,
+    storage_path: path, mime_type: file.mimetype, size_bytes: file.size, client_visible: clientVisible && kind !== 'factory_invoice', uploaded_by: uploadedBy,
   }).select().single();
   if (dErr) throw dErr;
   return data;
