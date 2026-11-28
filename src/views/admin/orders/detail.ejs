@@ -40,7 +40,7 @@
 <div class="grid2 wide-left">
   <div>
     <div class="card items2">
-      <% const hasTgt = items.some(x => x.target_unit_price != null); const nUnits = land.items.reduce((q, x) => q + Number(x.quantity || 0), 0);
+      <% const photoOf = typeof photo !== 'undefined' && photo ? photo : {}; const hasTgt = items.some(x => x.target_unit_price != null); const nUnits = land.items.reduce((q, x) => q + Number(x.quantity || 0), 0);
          const mg = (p, c) => (c == null || c === '' || !(Number(p) > 0)) ? null : (Number(p) - Number(c)) / Number(p) * 100;
          const mcls = m => m == null ? '' : m <= 0 ? 'r' : m < 20 ? 'a' : 'g'; const mtxt = m => m == null ? '—' : (Math.round(m * 10) / 10).toFixed(1) + '%';
          const totCost = land.items.reduce((q, x) => q + Number(x.quantity || 0) * Number(x.unit_cost || 0), 0); const totM = mg(order.subtotal, totCost); %>
@@ -51,7 +51,7 @@
         <% land.items.forEach(i => { const m = mg(i.unit_price, i.unit_cost); const pr = i.products; const fp = pr && pr.unit_cost != null && (!pr.cost_currency || pr.cost_currency === cur) ? Number(pr.unit_cost) : null; const ini = (String(i.description || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '·').toUpperCase(); const f = 'ef-' + i.id; %>
         <tbody class="irow" data-id="<%= i.id %>">
           <tr class="iv">
-            <td><div class="prod"><div class="pth"><%= ini %></div><div><div class="nm"><%= i.description %></div>
+            <td><div class="prod"><div class="pth<%= photoOf[i.product_id] ? ' hasph' : '' %>"<% if (photoOf[i.product_id]) { %> data-photo="/admin/documents/<%= photoOf[i.product_id] %>/download" tabindex="0"<% } %>><% if (photoOf[i.product_id]) { %><img src="/admin/documents/<%= photoOf[i.product_id] %>/download" alt="" loading="lazy"><% } else { %><%= ini %><% } %></div><div><div class="nm"><%= i.description %></div>
               <div class="chips"><% if (pr) { %><a class="chip" href="/admin/products/<%= pr.id %>"><b>SKU</b> <%= pr.sku || 'product' %></a><% } else if (i.sku) { %><span class="chip"><b>SKU</b> <%= i.sku %></span><% } %><% if (i.hs_code) { %><span class="chip"><b>HS</b> <%= i.hs_code %></span><% } else { %><span class="chip warn">HS missing</span><% } %></div></div></div></td>
             <td class="right num"><%= i.quantity %><%= i.unit && i.unit !== 'pcs' ? ' ' + i.unit : '' %></td>
             <% if (hasTgt) { %><td class="right num muted"><%= i.target_unit_price != null ? fmt.money(i.target_unit_price, cur, 4) : '—' %></td><% } %>
@@ -63,7 +63,7 @@
             <td class="iact"><button type="button" class="ib" data-edit title="Edit item" aria-label="Edit item">✎</button><form method="post" action="/admin/orders/<%= order.id %>/items/<%= i.id %>/delete" class="inline" onsubmit="return confirm('Remove this item from the order?')"><button class="ib danger" title="Remove item" aria-label="Remove item">🗑</button></form></td>
           </tr>
           <tr class="ie" hidden>
-            <td><div class="prod"><div class="pth"><%= ini %></div><input form="<%= f %>" class="t desc" name="description" value="<%= i.description %>" required aria-label="Description"></div></td>
+            <td><div class="prod"><div class="pth<%= photoOf[i.product_id] ? ' hasph' : '' %>"<% if (photoOf[i.product_id]) { %> data-photo="/admin/documents/<%= photoOf[i.product_id] %>/download" tabindex="0"<% } %>><% if (photoOf[i.product_id]) { %><img src="/admin/documents/<%= photoOf[i.product_id] %>/download" alt="" loading="lazy"><% } else { %><%= ini %><% } %></div><input form="<%= f %>" class="t desc" name="description" value="<%= i.description %>" required aria-label="Description"></div></td>
             <td class="right"><input form="<%= f %>" class="n w80" name="quantity" type="number" min="0" step="1" value="<%= i.quantity %>" required aria-label="Qty"></td>
             <% if (hasTgt) { %><td class="right num muted"><%= i.target_unit_price != null ? fmt.money(i.target_unit_price, cur, 4) : '—' %></td><% } %>
             <td class="right int"><input form="<%= f %>" class="n w110" name="unit_cost" inputmode="decimal" value="<%= i.unit_cost ?? '' %>" aria-label="Unit cost"></td>
@@ -345,6 +345,23 @@
     });
     tbl.addEventListener('input', e => { const tb = e.target.closest('tbody.irow'); if (tb && tb.classList.contains('editing')) calc(tb); });
     tbl.addEventListener('keydown', e => { if (e.key === 'Escape') { const tb = e.target.closest('tbody.editing'); if (tb) tb.querySelector('[data-cancel]').click(); } });
+    // hover (or keyboard focus) on a product picture: 250 × 250 preview
+    (function () {
+      const pop = document.createElement('div'); pop.className = 'phpop'; pop.hidden = true; pop.innerHTML = '<img alt="">'; document.body.appendChild(pop);
+      const img = pop.firstChild;
+      const show = el => { const r = el.getBoundingClientRect(), S = 250, gap = 8;
+        img.src = el.dataset.photo; pop.hidden = false;
+        let left = Math.min(r.right + gap, window.innerWidth - S - 16), top = r.top + r.height / 2 - S / 2;
+        if (left < r.right && left + S > r.left) left = Math.max(8, r.left - S - gap);   // no room on the right: show on the left
+        top = Math.max(8, Math.min(top, window.innerHeight - S - 8));
+        pop.style.left = left + 'px'; pop.style.top = top + 'px'; };
+      const hide = () => { pop.hidden = true; };
+      tbl.addEventListener('mouseover', e => { const el = e.target.closest('.pth[data-photo]'); if (el) show(el); });
+      tbl.addEventListener('mouseout', e => { if (e.target.closest('.pth[data-photo]')) hide(); });
+      tbl.addEventListener('focusin', e => { const el = e.target.closest('.pth[data-photo]'); if (el) show(el); });
+      tbl.addEventListener('focusout', hide);
+      window.addEventListener('scroll', hide, { passive: true });
+    })();
     const tg = document.getElementById('tgLanded');
     if (tg) tg.addEventListener('click', () => { const on = !tbl.classList.contains('show-landed'); tbl.classList.toggle('show-landed', on); tg.setAttribute('aria-pressed', on); tg.textContent = on ? 'Hide landed cost' : 'Show landed cost'; });
   })();

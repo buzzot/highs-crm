@@ -29,7 +29,7 @@
     <div><div class="doclabel"><%= doc.partyLabel %></div>
       <strong><%= doc.party.name || '—' %></strong>
       <% (doc.party.lines || []).forEach(l => { %><div><%= l %></div><% }) %></div>
-    <div><div class="doclabel">Details</div>
+    <div>
       <dl class="plmeta"><% meta.forEach(([k, v]) => { %><dt><%= k %></dt><dd><%= v %></dd><% }) %></dl></div>
   </div>
 
@@ -49,12 +49,9 @@
 
   <div class="plfoot">
     <% (typeof blocks !== 'undefined' ? blocks : []).forEach(blk => { %>
-      <% if (blk.kind === 'text') { %><div class="docsec"><span class="doclabel"><%= blk.heading %></span><div class="pre"><%= blk.text %></div></div>
-      <% } else { %><div class="docboxes <%= blk.boxes.length === 1 ? 'one' : '' %>"><% blk.boxes.forEach(bx => { %>
-        <div class="docbox"><div class="doclabel"><%= bx.heading %></div>
-          <% if (bx.lead) { %><div class="dblead"><%= bx.lead %></div><% } %><% if (bx.sub) { %><div class="dbsub pre"><%= bx.sub %></div><% } %>
-          <% if (bx.rows) { %><dl class="dbrows"><% bx.rows.forEach(r => { %><% if (r.k) { %><dt><%= r.k %></dt><dd><%= r.v %></dd><% } else { %><dd class="full"><%= r.v %></dd><% } %><% }) %></dl><% } %></div>
-      <% }) %></div><% } %>
+      <div class="docsec"><span class="doclabel"><%= blk.heading %></span>
+        <% if (blk.kind === 'pay') { %><% if (blk.lead) { %><div class="dblead"><%= blk.lead %></div><% } %><% if (blk.sub) { %><div class="dbsub pre"><%= blk.sub %></div><% } %>
+        <% } else { %><div class="pre"><%= blk.text %></div><% } %></div>
     <% }) %>
   </div>
 </div>

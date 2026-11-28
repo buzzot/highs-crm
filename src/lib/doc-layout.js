@@ -9,19 +9,16 @@ export function bankRows(text) {
   });
 }
 
-/** → [{ kind: 'row', boxes: [{ heading, lead?, sub?, rows? }] } | { kind: 'text', heading, text }] */
+/** → [{ kind: 'pay', heading, lead, sub } | { kind: 'text', heading, text }]  (plain blocks, no boxes) */
 export function layoutSections(sections) {
   const list = (sections || []).filter(s => has(s.text));
-  const find = h => list.find(s => s.heading === h);
-  const terms = find('Payment terms'), sched = find('Payment schedule'), bank = find('Bank details');
+  const terms = list.find(s => s.heading === 'Payment terms'), sched = list.find(s => s.heading === 'Payment schedule');
   const out = []; let payDone = false;
-  const pushBox = box => { const last = out[out.length - 1]; if (last && last.kind === 'row' && last.boxes.length < 2) last.boxes.push(box); else out.push({ kind: 'row', boxes: [box] }); };
   for (const s of list) {
     if (s === terms || s === sched) {
       if (payDone) continue; payDone = true;
-      pushBox({ heading: 'Payment', lead: terms ? String(terms.text).trim() : null, sub: sched ? String(sched.text).trim() : null });
-    } else if (s === bank) pushBox({ heading: 'Bank details', rows: bankRows(s.text) });
-    else out.push({ kind: 'text', heading: s.heading, text: String(s.text) });
+      out.push({ kind: 'pay', heading: 'Payment', lead: terms ? String(terms.text).trim() : null, sub: sched ? String(sched.text).trim() : null });
+    } else out.push({ kind: 'text', heading: s.heading, text: String(s.text) });
   }
   return out;
 }

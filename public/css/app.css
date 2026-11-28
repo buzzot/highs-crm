@@ -3152,3 +3152,7 @@ label .db-info{width:15px;height:15px;font-size:10px;margin-left:3px;vertical-al
 .docbox{border:1px solid var(--line);border-radius:6px;padding:10px 13px;font-size:13px}.docbox .dblead{font-weight:700;font-size:14px}.docbox .dbsub{color:#44505f;margin-top:4px}
 .dbrows{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0}.dbrows dt{color:var(--muted)}.dbrows dd{margin:0}.dbrows dd.full{grid-column:1 / -1}
 @media print{.doclogo{-webkit-print-color-adjust:exact;print-color-adjust:exact}.docbox{border-color:#d2d7de}}
+
+.itbl .pth.hasph{padding:0;overflow:hidden;background:#fff;border:1px solid var(--line);cursor:zoom-in}.itbl .pth.hasph img{width:100%;height:100%;object-fit:cover;display:block}
+.phpop{position:fixed;z-index:60;width:250px;height:250px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(16,24,40,.28);padding:6px;pointer-events:none}
+.phpop img{width:100%;height:100%;object-fit:contain;display:block;border-radius:6px}.phpop[hidden]{display:none}

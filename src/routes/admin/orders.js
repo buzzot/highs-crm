@@ -130,8 +130,12 @@ r.get('/:id', async (req, res) => {
   let portal = null;
   { const { data: x, error: pe } = await admin.from('orders').select('source, order_info').eq('id', id).maybeSingle();
     if (!pe && x?.source === 'portal') portal = { rows: orderInfoRows(x.order_info), unpriced: (items || []).filter(i => !(Number(i.unit_price) > 0)).length }; }
+  // first photo of each product on this order (small thumbnail + hover preview in the Items table)
+  const photo = {};
+  { const pids = [...new Set((items || []).map(i => i.product_id).filter(Boolean))];
+    if (pids.length) { const { data: ph } = await admin.from('documents').select('id, entity_id').eq('entity_type', 'product').eq('kind', 'product_photo').in('entity_id', pids).order('created_at'); (ph || []).forEach(d => { photo[d.entity_id] ||= d.id; }); } }
   res.render('admin/orders/detail', {
-    portal, freePos: freePos || [], spos: spos || [], pay: pay || {}, payments: payRows || [],
+    photo, portal, freePos: freePos || [], spos: spos || [], pay: pay || {}, payments: payRows || [],
     pis: pis || [], pos: pos || [], title: order.order_no, order, items: items || [], shipments: shipments || [], packing: packing || [], events: events || [],
     docs: docs || [], suppliers: suppliers || [], products: products || [], statuses: ORDER_STATUSES,
     land: landed(order, items), cash: cashProfit({ received: await confirmedReceived(id, order.currency), cost: order.cost_total, freight: order.freight_total, due: pay?.amount_due }), msg: req.query.msg, err: req.query.err,

@@ -50,7 +50,6 @@ export function renderDocument(d) {
   const rx = M + colW + 28; let ry = y;
   const metaRows = (d.meta || []).filter(([, v]) => v != null && v !== '');
   const kw = Math.min(110, Math.max(48, ...metaRows.map(([k]) => textWidth(k, 9) + 14)));
-  pdf.text('DETAILS', rx, ry, { size: 7.5, bold: true, color: MUTED }); ry += 14;
   for (const [k, v] of metaRows) {
     const vl = wrap(String(v), colW - kw, 9, true);
     pdf.text(k, rx, ry, { size: 9, color: MUTED });
@@ -94,42 +93,17 @@ export function renderDocument(d) {
   pdf.text(money(total, d.currency), M + W - 10, y + 7, { size: 10, bold: true, color: [255, 255, 255], align: 'right' });
   y += 44;
 
-  // payment + bank boxes (side by side) and plain text sections
+  // payment and text sections (plain, no boxes)
   for (const blk of layoutSections(d.sections)) {
-    if (blk.kind === 'text') {
-      const lines = wrap(blk.text, W, 9);
-      ensure(30);
-      pdf.text(blk.heading.toUpperCase(), M, y, { size: 7.5, bold: true, color: MUTED }); y += 14;
-      for (const t of lines) { ensure(14); pdf.text(t, M, y, { size: 9, color: [60, 70, 84] }); y += 12; }
-      y += 10; continue;
+    ensure(40);
+    pdf.text(blk.heading.toUpperCase(), M, y, { size: 7.5, bold: true, color: MUTED }); y += 14;
+    if (blk.kind === 'pay') {
+      for (const t of blk.lead ? wrap(blk.lead, W, 10, true) : []) { ensure(14); pdf.text(t, M, y, { size: 10, bold: true }); y += 13; }
+      for (const t of blk.sub ? wrap(blk.sub, W, 9) : []) { ensure(14); pdf.text(t, M, y, { size: 9, color: [60, 70, 84] }); y += 12; }
+    } else {
+      for (const t of wrap(blk.text, W, 9)) { ensure(14); pdf.text(t, M, y, { size: 9, color: [60, 70, 84] }); y += 12; }
     }
-    const n2 = blk.boxes.length, bw = n2 === 2 ? (W - 16) / 2 : W, pad = 11, inner = bw - 2 * pad;
-    const measure = b => {
-      const items = [];
-      if (b.lead) for (const t of wrap(b.lead, inner, 10, true)) items.push({ t, size: 10, bold: true, step: 13 });
-      if (b.sub) for (const t of wrap(b.sub, inner, 9)) items.push({ t, size: 9, color: [68, 80, 95], step: 12, gap: b.lead && !items.some(i => i.sub) ? 4 : 0, sub: true });
-      for (const r of b.rows || []) {
-        const vl = wrap(r.v, inner - (r.k ? 88 : 0), 9);
-        vl.forEach((t, i) => items.push({ t, size: 9, k: i === 0 ? r.k : '', x: r.k ? 88 : 0, step: 12 }));
-      }
-      return items;
-    };
-    const meas = blk.boxes.map(measure);
-    const hgt = Math.max(...meas.map(it => it.reduce((a, i) => a + i.step + (i.gap || 0), 0))) + 2 * pad + 14;
-    ensure(hgt + 8);
-    blk.boxes.forEach((b, bi) => {
-      const bx = M + bi * (bw + 16);
-      pdf.rect(bx, y, bw, hgt, { stroke: LINE });
-      pdf.text(b.heading.toUpperCase(), bx + pad, y + pad, { size: 7.5, bold: true, color: MUTED });
-      let by = y + pad + 15;
-      for (const i of meas[bi]) {
-        by += i.gap || 0;
-        if (i.k) pdf.text(i.k, bx + pad, by, { size: 9, color: MUTED });
-        pdf.text(i.t, bx + pad + (i.x || 0), by, { size: i.size, bold: !!i.bold, color: i.color || INK });
-        by += i.step;
-      }
-    });
-    y += hgt + 14;
+    y += 12;
   }
 
   // footer with page numbers on every page
