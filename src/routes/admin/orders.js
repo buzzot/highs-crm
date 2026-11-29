@@ -75,11 +75,14 @@ r.get('/', async (req, res) => {
   ]);
   // owner names, supplier contacts and the items of the listed orders (for the hover card on the status)
   const ids = list0(data).map(o => o.id), supIds = [...new Set(list0(data).map(o => o.supplier_id).filter(Boolean))], ownIds = [...new Set(list0(data).map(o => o.owner_id || o.created_by).filter(Boolean))];
-  const [{ data: itemRows }, { data: supRows }, { data: ownRows }] = await Promise.all([
+  const [{ data: itemRows }, { data: supRows }, { data: ownRows }, { data: stRows }] = await Promise.all([
     ids.length ? admin.from('order_items').select('order_id, description, quantity').in('order_id', ids) : { data: [] },
     supIds.length ? admin.from('suppliers').select('id, name, contact_name, phone, email, wechat').in('id', supIds) : { data: [] },
     ownIds.length ? admin.from('profiles').select('id, full_name, email').in('id', ownIds) : { data: [] },
+    ids.length ? admin.from('activity_log').select('entity_id, action, created_at').eq('entity_type', 'order').like('action', 'status_%').in('entity_id', ids).order('created_at', { ascending: false }) : { data: [] },
   ]);
+  const stateAt = {};   // when each order reached its current status
+  list0(data).forEach(o => { const hit = (stRows || []).find(x => x.entity_id === o.id && x.action === 'status_' + o.status); if (hit) stateAt[o.id] = hit.created_at; });
   const itemsBy = {}; (itemRows || []).forEach(x => (itemsBy[x.order_id] ||= []).push({ d: x.description, q: x.quantity }));
   const supBy = Object.fromEntries((supRows || []).map(x => [x.id, x])), ownBy = Object.fromEntries((ownRows || []).map(x => [x.id, x.full_name || x.email]));
   const byStatus = {};
@@ -90,7 +93,7 @@ r.get('/', async (req, res) => {
   const live = list.filter(o => o.status !== 'cancelled');   // cancelled orders earn nothing: no margin, no profit, not in the totals
   await applyCashProfit(live);
   const totals = { goods: sumIn(settings, defCur, live.map(o => [o.subtotal, o.currency])), profit: sumIn(settings, defCur, live.map(o => [o.gross_profit, o.currency])), mixed: live.some(o => o.currency !== defCur) };
-  res.render('admin/orders/index', { flags: FLAGS, flagCount, flag, flagOf: Object.fromEntries(flagOf), itemsBy, supBy, ownBy, activeCount: (actOrders || []).length, title: 'Orders', closedHits, vcounts: viewCounts(byStatus, LV), totals, orders: list, byStatus, statuses: ORDER_STATUSES, status, clients: clients || [] });
+  res.render('admin/orders/index', { flags: FLAGS, flagCount, flag, flagOf: Object.fromEntries(flagOf), itemsBy, supBy, ownBy, stateAt, activeCount: (actOrders || []).length, title: 'Orders', closedHits, vcounts: viewCounts(byStatus, LV), totals, orders: list, byStatus, statuses: ORDER_STATUSES, status, clients: clients || [] });
 });
 
 r.get('/new', async (req, res) => {

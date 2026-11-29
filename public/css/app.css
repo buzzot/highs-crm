@@ -3225,3 +3225,11 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .ordpop[hidden]{display:none}
 .ordpop .oph{margin-bottom:8px}.ordpop .opl{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 0 3px}
 .ordpop .ops{margin:0}.ordpop .opi{width:100%;border-collapse:collapse}.ordpop .opi td{padding:3px 0;border-top:1px solid var(--line-2,#eef0f4);vertical-align:top}.ordpop .opi td.r{text-align:right;white-space:nowrap;padding-left:10px;font-weight:600}
+.packactions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.packactions>.btn,.packactions .inline-details{margin:0;align-self:center}
+.packactions .inline-details{display:flex;align-items:center}
+.packactions .btn,.packactions summary.btn{box-sizing:border-box;min-height:36px;display:inline-flex;align-items:center;justify-content:center;line-height:1.2;list-style:none}
+.packactions summary::-webkit-details-marker{display:none}
+
+.ordpop .opco{font-weight:600;margin:2px 0 8px}
+.ordpop{width:300px}

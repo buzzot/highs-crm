@@ -16,7 +16,8 @@ const day = v => (v ? String(v).slice(0, 10) : null);
 export function orderFlags(order, pos = [], today = new Date().toISOString().slice(0, 10)) {
   const f = [], st = order.status, ship = day(order.expected_ship_date), eta = day(order.latest_eta);
   if (['delivered', 'closed', 'cancelled'].includes(st)) return f;
-  if ((PRE_SHIP.includes(st) && ship && ship < today) || (ON_THE_WAY.includes(st) && eta && eta < today)) f.push('late');
+  // a booked shipment with a future ETA is not late, even when the planned ship date has passed
+  if ((PRE_SHIP.includes(st) && ship && ship < today && !(eta && eta >= today)) || (ON_THE_WAY.includes(st) && eta && eta < today)) f.push('late');
   if (st === 'packed') f.push('ready');
   if (ON_THE_WAY.includes(st) && eta && eta >= today && eta <= plus(today, 14)) f.push('arriving');
   if (['unpaid', 'partial'].includes(order.payment_status) && Number(order.amount_due) > 0) f.push('unpaid');

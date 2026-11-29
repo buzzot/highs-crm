@@ -33,10 +33,10 @@
         <td class="small"><%= (typeof ownBy !== 'undefined' && ownBy[o.owner_id || o.created_by]) || '—' %></td>
         <td><% const _sup = typeof supBy !== 'undefined' ? supBy[o.supplier_id] : null, _its = typeof itemsBy !== 'undefined' ? (itemsBy[o.id] || []) : []; const _fk = (typeof flagOf !== 'undefined' && flagOf[o.id]) || []; %>
           <span class="pill <%= o.status %> hv" data-ord="<%= o.id %>"><%= fmt.status(o.status) %></span>
-          <% _fk.filter(k => k === 'late').forEach(() => { %><span class="latetag" title="Ship date or ETA has passed">late</span><% }) %>
-          <template id="ord-<%= o.id %>"><div class="oph"><strong><%= o.order_no %></strong><span class="muted"> · <%= fmt.status(o.status) %></span></div>
-            <div class="ops"><div class="opl">Supplier</div><% if (_sup || o.supplier_name) { %><b><%= (_sup && _sup.name) || o.supplier_name %></b><% if (_sup) { %><% [_sup.contact_name, _sup.phone, _sup.email, _sup.wechat && 'WeChat ' + _sup.wechat].filter(Boolean).forEach(x => { %><div class="muted"><%= x %></div><% }) %><% } %><% } else { %><span class="muted">No supplier yet</span><% } %></div>
-            <div class="opl">Items</div><% if (!_its.length) { %><div class="muted">No items</div><% } %><table class="opi"><% _its.slice(0, 12).forEach(it => { %><tr><td><%= it.d %></td><td class="r"><%= Number(it.q).toLocaleString('en-US') %></td></tr><% }) %></table><% if (_its.length > 12) { %><div class="muted">+ <%= _its.length - 12 %> more</div><% } %></template></td>
+          <% _fk.filter(k => k === 'late').forEach(() => { %><span class="latetag" title="<%= ['shipped', 'in_transit', 'customs'].includes(o.status) ? 'ETA ' + fmt.date(o.latest_eta) + ' has passed' : 'Expected ship date ' + fmt.date(o.expected_ship_date) + ' has passed' %>">late</span><% }) %>
+          <template id="ord-<%= o.id %>"><div class="oph"><strong><%= fmt.status(o.status) %></strong><% const _at = typeof stateAt !== 'undefined' && stateAt[o.id]; if (_at) { %><span class="muted"> · <%= fmt.date(_at) %></span><% } %></div>
+            <div class="opco"><%= (_sup && _sup.name) || o.supplier_name || 'No supplier yet' %></div>
+            <% if (_its.length) { %><table class="opi"><% _its.slice(0, 12).forEach(it => { %><tr><td><%= it.d %></td><td class="r"><%= Number(it.q).toLocaleString('en-US') %></td></tr><% }) %></table><% if (_its.length > 12) { %><div class="muted">+ <%= _its.length - 12 %> more</div><% } %><% } else { %><div class="muted">No items</div><% } %></template></td>
         <td class="right"><%= fmt.money(o.subtotal, o.currency, 0) %></td>
         <td class="right muted"><%= fmt.money(o.cost_total, o.currency, 0) %></td>
         <td class="right muted"><%= fmt.money(o.freight_total, o.currency, 0) %></td>
