@@ -39,7 +39,7 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
     <% _photos.forEach(d => { %>
       <figure>
         <% if (_canSend) { %><input type="checkbox" class="docpick photopick" value="<%= d.id %>" aria-label="Select <%= d.title %>"><% } %>
-        <a href="/admin/documents/<%= d.id %>/download" target="_blank" title="<%= d.title %>"><img loading="lazy" src="/admin/documents/<%= d.id %>/download" alt="<%= d.title %>"></a>
+        <a href="/admin/documents/<%= d.id %>/download" target="_blank" data-pv="<%= d.mime_type %>" data-title="<%= d.title %>" title="<%= d.title %>"><img loading="lazy" src="/admin/documents/<%= d.id %>/download" alt="<%= d.title %>"></a>
         <figcaption>
           <%- _kindPick(d) %><% if (!d.client_visible) { %> <span class="tag internal">internal</span><% } %>
           <form method="post" action="/admin/documents/<%= d.id %>/delete" class="inline" onsubmit="return confirm('Delete this photo?')"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="iconbtn danger" title="Delete photo">×</button></form>
@@ -56,7 +56,7 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
         <% if (_canSend) { %><input type="checkbox" class="docpick" value="<%= d.id %>" aria-label="Select <%= d.title %>"><% } %>
         <span class="ficon"><%= _ext(d.title) %></span>
         <div class="dmain">
-          <a href="/admin/documents/<%= d.id %>/download" target="_blank" class="dtitle" title="<%= d.title %>"><%= d.title %></a>
+          <a href="/admin/documents/<%= d.id %>/download" target="_blank" class="dtitle" data-pv="<%= d.mime_type %>" data-title="<%= d.title %>" title="<%= d.title %>"><%= d.title %></a>
           <div class="dmeta"><%- _kindPick(d) %> <%= fmt.date(d.created_at) %></div>
           <% (_sends[d.id] || []).forEach(x => { %><div class="dsent">✉ Sent <time class="localtime" datetime="<%= x.sent_at %>"><%= fmt.datetime(x.sent_at) %></time> → <%= (x.to_emails || []).join(', ') %></div><% }) %>
         </div>
@@ -108,6 +108,7 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
       <div class="row between"><button type="button" class="btn" id="send-cancel">Cancel</button><button class="btn primary">Send</button></div>
     </form>
   </dialog>
+  <% } %>
   <dialog id="vis-dialog" class="senddlg visdlg">
     <h3>Show this document to the client?</h3>
     <p class="visfile" id="vis-file"></p>
@@ -129,6 +130,32 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
   <script>
   document.addEventListener('click', function (e) { document.querySelectorAll('#docs details.kindpick[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
   </script>
+  <dialog id="doc-preview" class="pvdlg">
+    <div class="pvbar"><strong id="pv-title"></strong><span><a id="pv-open" href="#" target="_blank" class="btn ghost">Open in new tab</a> <button type="button" class="btn ghost" id="pv-close" aria-label="Close preview">✕</button></span></div>
+    <div class="pvbody" id="pv-body"></div>
+  </dialog>
+  <script>
+  (function () {
+    var dlg = document.getElementById('doc-preview'); if (!dlg || !dlg.showModal) return;
+    var body = document.getElementById('pv-body');
+    function close() { dlg.close(); }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('#docs a[data-pv]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+      var mt = a.getAttribute('data-pv') || '', img = mt.indexOf('image/') === 0;
+      if (!img && mt !== 'application/pdf' && mt.indexOf('text/') !== 0) return;   // other types just download as before
+      e.preventDefault();
+      document.getElementById('pv-title').textContent = a.getAttribute('data-title') || '';
+      document.getElementById('pv-open').href = a.href;
+      body.innerHTML = '';
+      var el = document.createElement(img ? 'img' : 'iframe'); el.src = a.href; if (img) el.alt = ''; else el.title = 'Preview';
+      body.appendChild(el); dlg.showModal();
+    });
+    document.getElementById('pv-close').onclick = close;
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) close(); });
+    dlg.addEventListener('close', function () { body.innerHTML = ''; });
+  })();
+  </script>
+  <% if (_canSend) { %>
   <script>
   (function () {
     var picks = function () { return [].slice.call(document.querySelectorAll('#docs .docpick')); };

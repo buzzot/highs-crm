@@ -3171,3 +3171,13 @@ label .db-info{width:15px;height:15px;font-size:10px;margin-left:3px;vertical-al
 .visdlg .visfile{margin:8px 0 10px;padding:9px 12px;background:#f3f5f9;border-radius:8px;font-weight:600;word-break:break-all}
 .visdlg .btn.ghost{background:transparent;color:inherit;border:1px solid #cfd5e0}
 button.vis.locked{cursor:not-allowed;opacity:.85}
+
+.pvdlg{border:0;border-radius:14px;padding:0;width:min(1000px,94vw);height:min(88vh,900px);box-shadow:0 20px 60px rgba(15,23,42,.35);overflow:hidden}
+.pvdlg[open]{display:flex;flex-direction:column}
+.pvdlg::backdrop{background:rgba(15,23,42,.55)}
+.pvbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.pvbar strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvbar span{display:flex;gap:8px;flex-shrink:0}
+.pvbody{flex:1;min-height:0;background:#f3f5f9;display:flex;align-items:center;justify-content:center}
+.pvbody iframe{width:100%;height:100%;border:0;background:#fff}
+.pvbody img{max-width:100%;max-height:100%;object-fit:contain}
