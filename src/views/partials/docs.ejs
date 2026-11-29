@@ -61,7 +61,7 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
           <% (_sends[d.id] || []).forEach(x => { %><div class="dsent">✉ Sent <time class="localtime" datetime="<%= x.sent_at %>"><%= fmt.datetime(x.sent_at) %></time> → <%= (x.to_emails || []).join(', ') %></div><% }) %>
         </div>
         <div class="dact">
-          <% if (d.kind === 'factory_invoice' || d.kind === 'cargo_photo' || d.kind === 'cargo_draft') { %><span class="vis" title="Never shown to the client">Internal only</span><% } else { %><form method="post" action="/admin/documents/<%= d.id %>/toggle" class="inline"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="vis <%= d.client_visible ? 'on' : '' %>" title="Click to toggle client visibility"><%= d.client_visible ? 'Client sees' : 'Internal' %></button></form><% } %>
+          <% if (d.kind === 'factory_invoice' || d.kind === 'cargo_photo' || d.kind === 'cargo_draft') { %><button type="button" class="vis locked" disabled title="Never shown to the client">Internal only</button><% } else { %><form method="post" action="/admin/documents/<%= d.id %>/toggle" class="inline"<% if (!d.client_visible) { %> data-showconfirm data-title="<%= d.title %>"<% } %>><input type="hidden" name="redirect" value="<%= redirect %>"><button class="vis <%= d.client_visible ? 'on' : '' %>" title="<%= d.client_visible ? 'Click to hide this from the client' : 'Click to show this to the client (asks first)' %>"><%= d.client_visible ? 'Client sees' : 'Internal' %></button></form><% } %>
           <form method="post" action="/admin/documents/<%= d.id %>/delete" class="inline" onsubmit="return confirm('Delete this file?')"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="iconbtn danger" title="Delete">×</button></form>
         </div>
       </li>
@@ -108,6 +108,24 @@ const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Cl
       <div class="row between"><button type="button" class="btn" id="send-cancel">Cancel</button><button class="btn primary">Send</button></div>
     </form>
   </dialog>
+  <dialog id="vis-dialog" class="senddlg visdlg">
+    <h3>Show this document to the client?</h3>
+    <p class="visfile" id="vis-file"></p>
+    <p class="muted small">The client will be able to see and download it from their portal. You can switch it back to Internal at any time, but they may already have opened it.</p>
+    <div class="row between" style="margin-top:16px"><button type="button" class="btn ghost" id="vis-cancel">Cancel</button><button type="button" class="btn" id="vis-yes">Yes, show to client</button></div>
+  </dialog>
+  <script>
+  (function () {
+    var dlg = document.getElementById('vis-dialog'), pending = null; if (!dlg) return;
+    document.addEventListener('submit', function (e) {
+      var f = e.target; if (!f.hasAttribute || !f.hasAttribute('data-showconfirm') || f.dataset.ok) return;
+      e.preventDefault(); pending = f; document.getElementById('vis-file').textContent = f.getAttribute('data-title') || 'this document';
+      if (dlg.showModal) dlg.showModal(); else if (confirm('Show this document to the client?')) { f.dataset.ok = 1; f.submit(); }
+    });
+    document.getElementById('vis-cancel').onclick = function () { dlg.close(); pending = null; };
+    document.getElementById('vis-yes').onclick = function () { if (!pending) return; pending.dataset.ok = 1; dlg.close(); pending.submit(); };
+  })();
+  </script>
   <script>
   document.addEventListener('click', function (e) { document.querySelectorAll('#docs details.kindpick[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
   </script>

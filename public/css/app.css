@@ -3167,3 +3167,7 @@ label .db-info{width:15px;height:15px;font-size:10px;margin-left:3px;vertical-al
 .kindmenu button{all:unset;box-sizing:border-box;cursor:pointer;padding:6px 10px;border-radius:6px;font-size:13px;color:var(--ink)}
 .kindmenu button:hover{background:var(--line-2)}
 .kindmenu button.cur{font-weight:600;color:var(--accent)}
+
+.visdlg .visfile{margin:8px 0 10px;padding:9px 12px;background:#f3f5f9;border-radius:8px;font-weight:600;word-break:break-all}
+.visdlg .btn.ghost{background:transparent;color:inherit;border:1px solid #cfd5e0}
+button.vis.locked{cursor:not-allowed;opacity:.85}
