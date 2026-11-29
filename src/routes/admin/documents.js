@@ -111,6 +111,17 @@ r.get('/:id/download', async (req, res) => {
   res.redirect(url);
 });
 
+r.post('/:id/kind', async (req, res) => {
+  const to = safeBack(req.body.redirect);
+  if (!(await docAllowed(req.user, req.params.id))) return res.status(404).send('Not found');
+  const k = req.body.kind;
+  if (!DOC_KINDS.includes(k)) return back(res, to, { err: 'Unknown category.' });
+  const patch = { kind: k };
+  if (NEVER_CLIENT_KINDS.includes(k)) patch.client_visible = false;   // internal categories are never shown to the client
+  await admin.from('documents').update(patch).eq('id', req.params.id);
+  back(res, to);
+});
+
 r.post('/:id/toggle', async (req, res) => {
   const { data: doc } = await admin.from('documents').select('client_visible, kind').eq('id', req.params.id).single();
   if (doc && !NEVER_CLIENT_KINDS.includes(doc.kind)) await admin.from('documents').update({ client_visible: !doc.client_visible }).eq('id', req.params.id);

@@ -9,6 +9,8 @@
 <% const _photos = docs.filter(d => (d.mime_type || '').startsWith('image/')); const _files = docs.filter(d => !(d.mime_type || '').startsWith('image/')); %>
 <% const _check = (typeof checklist !== 'undefined' && checklist) || []; const _canSend = typeof sendUrl !== 'undefined' && !!sendUrl; const _sends = (typeof sends !== 'undefined' && sends) || {}; const _cl = (typeof clientEmails !== 'undefined' && clientEmails) || []; const _have = new Set(docs.map(d => d.kind)); %>
 <% const _ext = t => ((String(t || '').match(/\.([a-z0-9]{2,4})$/i) || [])[1] || 'file').toUpperCase(); %>
+<% const _allKinds = ['product_photo','packing_photo','proforma_invoice','commercial_invoice','packing_list','bill_of_lading','airway_bill','export_declaration','certificate','qc_report','payment_proof','factory_invoice','other'];
+const _kindPick = d => '<details class="kindpick"><summary class="tag" title="Click to change the category">' + fmt.status(d.kind) + ' ▾</summary><form method="post" action="/admin/documents/' + d.id + '/kind" class="kindmenu"><input type="hidden" name="redirect" value="' + redirect + '">' + _allKinds.map(k => '<button name="kind" value="' + k + '"' + (k === d.kind ? ' class="cur"' : '') + '>' + fmt.status(k) + '</button>').join('') + '</form></details>'; %>
 <div class="card" id="docs">
   <h2><%= (typeof heading !== 'undefined' && heading) || 'Photos & documents' %> <span class="count"><%= docs.length %></span></h2>
 
@@ -39,7 +41,7 @@
         <% if (_canSend) { %><input type="checkbox" class="docpick photopick" value="<%= d.id %>" aria-label="Select <%= d.title %>"><% } %>
         <a href="/admin/documents/<%= d.id %>/download" target="_blank" title="<%= d.title %>"><img loading="lazy" src="/admin/documents/<%= d.id %>/download" alt="<%= d.title %>"></a>
         <figcaption>
-          <span class="tag"><%= fmt.status(d.kind) %></span><% if (!d.client_visible) { %> <span class="tag internal">internal</span><% } %>
+          <%- _kindPick(d) %><% if (!d.client_visible) { %> <span class="tag internal">internal</span><% } %>
           <form method="post" action="/admin/documents/<%= d.id %>/delete" class="inline" onsubmit="return confirm('Delete this photo?')"><input type="hidden" name="redirect" value="<%= redirect %>"><button class="iconbtn danger" title="Delete photo">×</button></form>
         </figcaption>
       </figure>
@@ -55,7 +57,7 @@
         <span class="ficon"><%= _ext(d.title) %></span>
         <div class="dmain">
           <a href="/admin/documents/<%= d.id %>/download" target="_blank" class="dtitle" title="<%= d.title %>"><%= d.title %></a>
-          <div class="dmeta"><span class="tag"><%= fmt.status(d.kind) %></span> <%= fmt.date(d.created_at) %></div>
+          <div class="dmeta"><%- _kindPick(d) %> <%= fmt.date(d.created_at) %></div>
           <% (_sends[d.id] || []).forEach(x => { %><div class="dsent">✉ Sent <time class="localtime" datetime="<%= x.sent_at %>"><%= fmt.datetime(x.sent_at) %></time> → <%= (x.to_emails || []).join(', ') %></div><% }) %>
         </div>
         <div class="dact">
@@ -106,6 +108,9 @@
       <div class="row between"><button type="button" class="btn" id="send-cancel">Cancel</button><button class="btn primary">Send</button></div>
     </form>
   </dialog>
+  <script>
+  document.addEventListener('click', function (e) { document.querySelectorAll('#docs details.kindpick[open]').forEach(function (d) { if (!d.contains(e.target)) d.open = false; }); });
+  </script>
   <script>
   (function () {
     var picks = function () { return [].slice.call(document.querySelectorAll('#docs .docpick')); };
