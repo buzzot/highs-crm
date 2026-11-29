@@ -469,7 +469,7 @@ r.post('/:id/reply', upload.array('files', 8), async (req, res) => {
   try {
     const out = await saveSupplierReply({ po, channel: ['wechat', 'email'].includes(req.body.channel) ? req.body.channel : 'manual', from: String(req.body.from || '').trim().slice(0, 200) || po.suppliers?.name || null,
       subject: null, text, files: req.files || [], outcome: req.body.outcome || null, userId: req.user.id });
-    back(res, to, { msg: `Reply saved — ${out.extracted?.summary || out.status}` });
+    back(res, to, { msg: `${req.body.quick ? 'Added' : 'Reply saved'} — ${out.extracted?.summary || out.status}` });
   } catch (e) { back(res, to, { err: e.message }); }
 });
 

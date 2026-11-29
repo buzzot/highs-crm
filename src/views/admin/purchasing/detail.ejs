@@ -144,6 +144,11 @@
   <div class="card">
     <div class="po2-cardhead"><h2>Correspondence <span class="count"><%= responses.length %></span></h2>
       <% if (!draft) { %><button type="button" class="btn small" onclick="document.getElementById('replydlg').showModal()">+ Log a reply</button><% } %></div>
+    <div class="qdrop" id="qdrop" tabindex="0" role="button" title="Drop, paste (Ctrl/Cmd+V) or click to add a screenshot or file">
+      <span class="qd-ico"><%- icon('upload') %></span>
+      <span class="qd-txt" id="qd-txt"><strong>Add a screenshot or file</strong> — drop it here, paste (Ctrl/Cmd+V) or click. AI reads it and adds a summary below.</span>
+      <input type="file" id="qd-file" multiple hidden>
+    </div>
     <ol class="po2-tl">
       <% responses.forEach(x => { const e = x.extracted || {}; const files = (e.files || []).map(f => docs.find(d => d.id === f.id) || { id: f.id, title: f.name }); %>
       <li class="in">
@@ -230,11 +235,50 @@
       <label>Result <select name="outcome"><option value="">Read it from the message</option><option value="confirmed">Confirmed</option><option value="declined">Declined</option><option value="question">Question</option><option value="info">Info only</option></select></label>
     </div>
     <label>Message <textarea name="body" rows="3" placeholder="Paste what the supplier wrote"></textarea></label>
-    <label>Files <span class="muted small">proforma invoice, packing list, screenshot</span><input type="file" name="files" multiple></label>
+    <div class="dropwrap">
+      <span class="lbl">Files <span class="muted small">proforma invoice, packing list, screenshot</span></span>
+      <div class="filedrop slim" data-dropzone data-max="8" data-max-mb="20" tabindex="0">
+        <input type="file" name="files" multiple aria-label="Files to attach">
+        <span class="dicon"><%- icon('upload') %></span>
+        <strong data-drop-count>Drop, paste or <span class="dlink">browse</span></strong>
+      </div>
+      <div class="fgrid" data-drop-list></div>
+    </div>
     <div class="actions"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Save reply</button></div>
   </form>
 </dialog>
 <% } %>
+
+<form method="post" action="/admin/purchasing/<%= po.id %>/reply" enctype="multipart/form-data" id="qd-form" hidden>
+  <input type="hidden" name="channel" value="manual"><input type="hidden" name="quick" value="1"><input type="file" name="files" id="qd-send" multiple>
+</form>
+<script>
+(function () {
+  var zone = document.getElementById('qdrop'), form = document.getElementById('qd-form'); if (!zone || !form) return;
+  var pick = document.getElementById('qd-file'), out = document.getElementById('qd-send'), txt = document.getElementById('qd-txt'), busy = false;
+  function send(files) {
+    files = Array.prototype.slice.call(files || []); if (!files.length || busy) return;
+    if (files.length > 8) { txt.textContent = 'Please add up to 8 files at a time.'; return; }
+    if (files.some(function (f) { return f.size > 20 * 1048576; })) { txt.textContent = 'A file is larger than 20 MB.'; return; }
+    busy = true; zone.classList.add('busy');
+    txt.innerHTML = '<strong>Reading ' + files.length + (files.length > 1 ? ' files' : ' file') + ' with AI…</strong> this takes a few seconds.';
+    var dt = new DataTransfer(); files.forEach(function (f) { dt.items.add(f); }); out.files = dt.files; form.submit();
+  }
+  zone.addEventListener('click', function () { if (!busy) pick.click(); });
+  zone.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick.click(); } });
+  pick.addEventListener('change', function () { send(pick.files); });
+  ['dragenter', 'dragover'].forEach(function (n) { zone.addEventListener(n, function (e) { e.preventDefault(); zone.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (n) { zone.addEventListener(n, function (e) { e.preventDefault(); zone.classList.remove('over'); }); });
+  zone.addEventListener('drop', function (e) { send(e.dataTransfer && e.dataTransfer.files); });
+  document.addEventListener('paste', function (e) {   // a pasted screenshot / file, when this tab is showing and no text box is being typed in
+    if (document.querySelector('dialog[open]')) return;   // inside an open popup the paste goes to that popup's own drop field
+    var a = document.activeElement; if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
+    if (!zone.offsetParent) return;
+    var files = (e.clipboardData && e.clipboardData.files) || []; if (!files.length) return;
+    e.preventDefault(); e.stopImmediatePropagation(); send(files);
+  }, true);
+})();
+</script>
 
 <script>
 (function () {

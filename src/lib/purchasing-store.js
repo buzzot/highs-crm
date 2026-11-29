@@ -52,7 +52,8 @@ export async function saveSupplierReply({ po, channel, from = null, subject = nu
 
   const now = new Date().toISOString();
   const patch = { last_reply_at: now, updated_at: now };
-  if (result === 'confirmed') { patch.status = 'confirmed'; patch.confirmed_at = po.confirmed_at || now; }
+  if (po.status === 'draft') { /* a draft was not sent yet: logging a message never changes its status */ }
+  else if (result === 'confirmed') { patch.status = 'confirmed'; patch.confirmed_at = po.confirmed_at || now; }
   else if (result === 'declined') patch.status = 'declined';
   else if (po.status !== 'confirmed') patch.status = 'replied'; // a later question or document does not undo a confirmation
   await admin.from('supplier_pos').update(patch).eq('id', po.id);

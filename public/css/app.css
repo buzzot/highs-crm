@@ -3181,3 +3181,9 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .pvbody{flex:1;min-height:0;background:#f3f5f9;display:flex;align-items:center;justify-content:center}
 .pvbody iframe{width:100%;height:100%;border:0;background:#fff}
 .pvbody img{max-width:100%;max-height:100%;object-fit:contain}
+
+.qdrop{display:flex;align-items:center;gap:10px;margin:2px 0 14px;padding:10px 14px;border:1.5px dashed var(--line);border-radius:10px;background:#fafbfd;color:var(--muted);font-size:13px;cursor:pointer;transition:background .12s,border-color .12s}
+.qdrop:hover,.qdrop:focus-visible,.qdrop.over{border-color:var(--accent);background:#f1f8f5;outline:none}
+.qdrop.busy{opacity:.75;cursor:progress}
+.qdrop .qd-ico{display:inline-flex;width:28px;height:28px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:#fff;flex-shrink:0}
+.qdrop strong{color:var(--ink)}
