@@ -9,10 +9,12 @@
     <select name="status">
       <% [['active', 'Active (no cancelled)'], ['all', 'All'], ['confirmed', 'Confirmed'], ['in_production', 'In production'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['closed', 'Closed'], ['cancelled', 'Cancelled']].forEach(s => { %><option value="<%= s[0] %>" <%= status === s[0] ? 'selected' : '' %>><%= s[1] %></option><% }) %>
     </select>
+    <% const _sl = typeof staffList !== 'undefined' ? staffList : []; const _ow = typeof owner !== 'undefined' ? owner : ''; %>
+    <select name="owner" title="Filter by owner / staff"><option value="">All staff</option><% _sl.forEach(p => { %><option value="<%= p.id %>" <%= _ow === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select>
     <label class="small muted">From <input type="date" name="from" value="<%= query.from || '' %>"></label>
     <label class="small muted">To <input type="date" name="to" value="<%= query.to || '' %>"></label>
     <button class="btn">Filter</button>
-    <% if (rows.length) { %><a class="btn" href="/admin/report/archive-all?<%= new URLSearchParams(Object.fromEntries(Object.entries({ q: query.q, status, from: query.from, to: query.to }).filter(e => e[1]))).toString() %>" title="One zip with a folder per order (max 20 orders)">⬇ Save all (<%= rows.length %>)</a><% } %>
+    <% if (rows.length) { %><a class="btn" href="/admin/report/archive-all?<%= new URLSearchParams(Object.fromEntries(Object.entries({ q: query.q, status, owner: query.owner, from: query.from, to: query.to }).filter(e => e[1]))).toString() %>" title="One zip with a folder per order (max 20 orders)">⬇ Save all (<%= rows.length %>)</a><% } %>
   </form>
   <div class="repsum">
     <div><span>Income</span><b class="pos"><%= fmt.money(totals.income, cur, 0) %></b></div>

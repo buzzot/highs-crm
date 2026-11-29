@@ -14,10 +14,19 @@ const r = Router();
 // Admin and Director only
 r.use((req, res, next) => (canAssign(req.user) ? next() : res.status(403).render('error', { title: 'No access', message: 'The report is for admins and directors.' })));
 
-const filtered = (req, status) => {
+const UUID = /^[0-9a-f-]{36}$/i;
+// order ids for the chosen owner/staff member (an order counts as theirs by owner, else by creator); null = no staff filter
+const ownerOrderIds = async req => {
+  const o = String(req.query.owner || '');
+  if (!UUID.test(o)) return null;
+  const { data } = await admin.from('orders').select('id').or(`owner_id.eq.${o},and(owner_id.is.null,created_by.eq.${o})`).limit(5000);
+  return (data || []).map(x => x.id);
+};
+const filtered = (req, status, ownIds = null) => {
   let q = admin.from('order_overview').select('*').order('created_at', { ascending: false });
   if (status === 'active') q = q.neq('status', 'cancelled');
   else if (status !== 'all') q = q.eq('status', status);
+  if (ownIds) q = q.in('id', ownIds.length ? ownIds : ['00000000-0000-0000-0000-000000000000']);
   if (req.query.from) q = q.gte('created_at', req.query.from);
   if (req.query.to) q = q.lte('created_at', req.query.to + 'T23:59:59');
   const s = String(req.query.q || '').replace(/[%,()*]/g, ' ').trim();
@@ -27,7 +36,7 @@ const filtered = (req, status) => {
 
 r.get('/', async (req, res) => {
   const status = req.query.status || 'active';
-  const { data: list } = await filtered(req, status).limit(500);
+  const { data: list } = await filtered(req, status, await ownerOrderIds(req)).limit(500);
   const orders = list || [], ids = orders.map(o => o.id);
   const none = { data: [] };
   const [own, pays, pos, ships, staff, cur, settings] = await Promise.all([
@@ -55,7 +64,7 @@ r.get('/', async (req, res) => {
   const months = monthBuckets(live.map(o => ({ date: o.created_at, revenue: sumIn(settings, cur, [[o.subtotal, o.currency]]), profit: sumIn(settings, cur, [[o.gross_profit, o.currency]]) })), 6);
   const fin = { period, periods: PERIODS, months, scale: niceScale(Math.max(0, ...months.map(m => Math.max(m.revenue, m.profit)))), compact, orderCurs: [...new Set(live.map(o => o.currency).filter(Boolean))],
     kpi: { revenue: sumIn(settings, cur, inPeriod.map(o => [o.subtotal, o.currency])), profit: sumIn(settings, cur, inPeriod.map(o => [o.gross_profit, o.currency])), cashOnly: inPeriod.filter(o => !(Number(o.subtotal) > 0) && Number(o.gross_profit) !== 0).length } };
-  res.render('admin/report/index', { title: 'Report', ...rep, status, fin, level: levelOf(req.user) });
+  res.render('admin/report/index', { title: 'Report', ...rep, status, staffList: (staff.data || []).map(p => ({ id: p.id, name: p.full_name || p.email })), owner: UUID.test(String(req.query.owner || '')) ? req.query.owner : '', fin, level: levelOf(req.user) });
 });
 
 const sendZip = (res, name, buffer) => {
@@ -65,7 +74,7 @@ const sendZip = (res, name, buffer) => {
 const MAX_ALL = 20;
 // every order of the current filter, one folder per order
 r.get('/archive-all', async (req, res) => {
-  const { data: list } = await filtered(req, req.query.status || 'active').limit(MAX_ALL + 1);
+  const { data: list } = await filtered(req, req.query.status || 'active', await ownerOrderIds(req)).limit(MAX_ALL + 1);
   if (!(list || []).length) return res.redirect('/admin/report');
   if (list.length > MAX_ALL) return res.redirect('/admin/report?err=' + encodeURIComponent(`Too many orders for one archive (max ${MAX_ALL}) — narrow the filter or dates.`));
   const files = [];
