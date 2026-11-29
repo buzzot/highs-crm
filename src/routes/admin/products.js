@@ -1,3 +1,4 @@
+import { productHistory } from '../../lib/price-history.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
 import multer from '../../lib/multer-utf8.js';
@@ -366,9 +367,10 @@ r.get('/:id', async (req, res) => {
   ]);
   if (!p) return notFound(res, 'Product');
   const m = productMetrics(p, fxToUsdStrict(settings), settings.container);
+  const priceHist = await productHistory(id);
   const photos = photosOf(docs || [], p.primary_photo_id), photoIds = new Set(photos.map(d => d.id));
   res.render('admin/products/detail', {
-    title: p.name, p, docs: docs || [], m, container: settings.container, fxList: ['CNY', 'EUR', 'GBP'].map(c => [c, fxToUsdStrict(settings)(c)]), photos, mainPhoto: photos[0] || null, otherDocs: (docs || []).filter(d => !photoIds.has(d.id)),
+    priceHist, title: p.name, p, docs: docs || [], m, container: settings.container, fxList: ['CNY', 'EUR', 'GBP'].map(c => [c, fxToUsdStrict(settings)(c)]), photos, mainPhoto: photos[0] || null, otherDocs: (docs || []).filter(d => !photoIds.has(d.id)),
     spec: splitSpec(p.spec), phys: physicalFacts(p), quotes: quoteRows(quotes || []), requests: requestRows(quotes || []), orders: orderRows(items || []), pos: poRows(pos || [], id),
     canDelete: canAssign(req.user),
   });

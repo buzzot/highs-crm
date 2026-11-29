@@ -112,6 +112,29 @@
       <% if (org.notes) { %><p class="pre cd-notes"><%= org.notes %></p><% } else { %><p class="muted small">No notes. Notes are internal and never shown to the client.</p><% } %>
     </div>
 
+    <div class="cd-card" id="people">
+      <h2>People <span class="cnt"><%= (typeof people !== 'undefined' ? people : []).length %></span><% if (mayEdit) { %><button type="button" class="more" onclick="openPerson()">+ Add person</button><% } %></h2>
+      <% const PPL = typeof people !== 'undefined' ? people : []; %>
+      <% if (!PPL.length) { %><p class="muted small">No contact people yet. Add the people you write to at this company — name, title, email, phone and WeChat. The default person is suggested first when you send an email.</p><% } %>
+      <ul class="plist">
+        <% PPL.forEach(p => { %>
+        <li>
+          <div class="pl-main"><strong><%= p.name %></strong><% if (p.is_default) { %> <span class="tag ok">Default</span><% } %><% if (p.title) { %><div class="muted small"><%= p.title %></div><% } %></div>
+          <div class="pl-ct small">
+            <% if (p.email) { %><a href="mailto:<%= p.email %>"><%= p.email %></a><% } %>
+            <% if (p.phone) { %><a href="tel:<%= String(p.phone).replace(/[^0-9+]/g, '') %>"><%= p.phone %></a><% } %>
+            <% if (p.wechat) { %><span title="WeChat">WeChat: <%= p.wechat %></span><% } %>
+          </div>
+          <% if (mayEdit) { %><div class="pl-act small">
+            <button type="button" class="link" data-person='<%= JSON.stringify({ id: p.id, name: p.name, title: p.title || "", email: p.email || "", phone: p.phone || "", wechat: p.wechat || "", is_default: !!p.is_default }) %>' onclick="openPerson(JSON.parse(this.dataset.person))">Edit</button>
+            <% if (!p.is_default) { %><form method="post" action="/admin/clients/<%= org.id %>/people/<%= p.id %>/default" class="inline"><button class="link">Make default</button></form><% } %>
+            <form method="post" action="/admin/clients/<%= org.id %>/people/<%= p.id %>/delete" class="inline" onsubmit="return confirm('Remove <%= String(p.name).replace(/[\\'"]/g, '') %> from this company?')"><button class="link danger">Remove</button></form>
+          </div><% } %>
+        </li>
+        <% }) %>
+      </ul>
+    </div>
+
     <div class="cd-card">
       <h2>Relationship</h2>
       <dl class="cd-dl">
@@ -238,6 +261,28 @@
 </section>
 
 <%# ---------- drawers & dialogs ---------- %>
+<dialog class="senddlg" id="persondlg">
+  <form method="post" id="personform" action="/admin/clients/<%= org.id %>/people">
+    <h3 id="persontitle">Add person</h3>
+    <label>Name <input name="name" required maxlength="120"></label>
+    <label>Title <span class="muted small">— e.g. Purchasing manager</span><input name="title" maxlength="120"></label>
+    <div class="row"><label>Email <input type="email" name="email" maxlength="200"></label><label>Phone <input name="phone" maxlength="60"></label></div>
+    <label>WeChat <input name="wechat" maxlength="80"></label>
+    <label class="check"><input type="checkbox" name="is_default" value="1"> Default contact — suggested first when sending emails</label>
+    <div class="row between" style="margin-top:14px"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Save</button></div>
+  </form>
+</dialog>
+<script>
+function openPerson(p) {
+  var f = document.getElementById('personform'); f.reset();
+  f.action = '/admin/clients/<%= org.id %>/people' + (p ? '/' + p.id : '');
+  document.getElementById('persontitle').textContent = p ? 'Edit person' : 'Add person';
+  if (p) ['name', 'title', 'email', 'phone', 'wechat'].forEach(function (k) { f.elements[k].value = p[k] || ''; });
+  f.elements.is_default.checked = !!(p && p.is_default);
+  document.getElementById('persondlg').showModal();
+}
+</script>
+
 <dialog class="drawer" id="editdlg" aria-labelledby="edtitle" <%- E ? 'data-invalid="1"' : '' %>>
   <form method="post" action="/admin/clients/<%= org.id %>/details" class="drawerform" novalidate>
     <div class="dh"><h2 id="edtitle">Edit company details</h2><button type="button" class="x" data-close aria-label="Close">✕</button></div>

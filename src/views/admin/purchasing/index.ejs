@@ -37,7 +37,7 @@
         <td><a href="/admin/purchasing/<%= p.id %>"><strong><%= p.ref %></strong></a><div class="muted small"><%= p.title ? p.title + ' · ' : '' %><%= n %> line<%= n === 1 ? '' : 's' %> · <%= fmt.date(p.created_at) %></div></td>
         <td><strong class="plain"><%= p.suppliers?.name || '—' %></strong><div class="muted small"><%= p.sent_to || '' %></div></td>
         <td><% if (p.orders) { %><a href="/admin/orders/<%= p.orders.id %>"><%= p.orders.order_no %></a><div class="muted small"><%= p.orders.organizations?.name || '' %></div><% } else { %><span class="tag warn">Not linked</span><% } %></td>
-        <td class="right num"><strong><%= fmt.money(p.total, p.currency) %></strong></td>
+        <td class="right num"><strong><%= fmt.money(p.total, p.currency) %></strong><% const pay = typeof payInfo !== 'undefined' && payInfo[p.id]; if (pay && ['sent', 'replied', 'confirmed'].includes(p.status)) { %><div><span class="paychip <%= pay.status %>" title="Paid <%= fmt.money(pay.paid, p.currency) %> of <%= fmt.money(pay.total, p.currency) %>"><%= { unpaid: 'Unpaid', partial: 'Partial paid ' + Math.round(pay.pctPaid) + '%', paid: 'Paid', over: 'Overpaid' }[pay.status] %></span></div><% } %></td>
         <td><span class="pill spo-<%= p.status %>"><%= labels[p.status] %></span></td>
         <td class="small"><%= p.sent_at ? 'Sent ' + fmt.date(p.sent_at) : 'Not sent' %><% if (p.last_reply_at) { %><div class="muted">Reply <%= fmt.date(p.last_reply_at) %></div><% } %></td>
       </tr>

@@ -1,4 +1,5 @@
 // Admin side of client purchase orders (review → approve → order) and proforma invoices (generate → send).
+import { contactEmails } from '../../lib/org-contacts.js';
 import { layoutSections } from '../../lib/doc-layout.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
@@ -197,7 +198,7 @@ pi.post('/product-new', async (req, res) => {   // create a product from the inv
 pi.get('/:id', async (req, res) => {
   const p = await loadPi(req.params.id);
   if (!p) return notFound(res, 'Proforma invoice');
-  res.render('admin/pi', { minMargin: Number((await getSettings(admin)).pricing.min_margin_pct) || 20, title: p.pi_no, p, order: p.orders, total: totalOf(piLines(p.data)), shown: piLines(p.data), msg: req.query.msg, err: req.query.err });
+  res.render('admin/pi', { people: await contactEmails(p.orders?.org_id), minMargin: Number((await getSettings(admin)).pricing.min_margin_pct) || 20, title: p.pi_no, p, order: p.orders, total: totalOf(piLines(p.data)), shown: piLines(p.data), msg: req.query.msg, err: req.query.err });
 });
 pi.get('/:id/print', async (req, res) => {
   const p = await loadPi(req.params.id);

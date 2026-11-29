@@ -1,4 +1,5 @@
-<%# Lines of a PO / PI. locals: lines, currency, [edit] (admin can change them) %>
+<%# Lines of a PO / PI. locals: lines, currency, [edit] (admin can change them), [chg] = price comparison per line (see lib/price-history.js) %>
+<% const _chg = typeof chg !== 'undefined' && chg ? chg : []; const _pm = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }); %>
 <% const ed = typeof edit !== 'undefined' && edit; const money = v => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
    const total = lines.reduce((t, l) => t + Number(l.quantity || 0) * Number(l.unit_price || 0), 0); %>
 <div class="tablewrap"><table class="tbl compact polines">
@@ -14,7 +15,7 @@
         <td><input name="lines[<%= i %>][unit]" value="<%= l.unit || 'pcs' %>" class="short"></td>
         <td class="right"><input type="number" step="0.0001" min="0" name="lines[<%= i %>][unit_price]" value="<%= l.unit_price %>" class="short"></td>
       <% } else { %>
-        <td><%= l.description %><% if (typeof flagNew !== 'undefined' && flagNew && !l.product_id) { %><div class="newprod"><span class="tag warn">New product</span> <button type="button" class="link small" data-addprod="<%= i %>">+ Add to my products</button></div><% } %></td><td class="muted"><%= l.sku || '—' %></td>
+        <td><%= l.description %><% const c = _chg[i]; if (c && (c.kind === 'up' || c.kind === 'down')) { %><div class="pchg <%= c.kind %>" title="Previous order <%= c.prev.ref || '' %>, <%= fmt.date(c.prev.recorded_on) %>, qty <%= c.prev.quantity %>"><%= c.kind === 'up' ? '▲' : '▼' %> <%= c.pct != null ? (c.pct > 0 ? '+' : '') + c.pct.toFixed(1) + '%' : '' %> vs <%= _pm(c.prev.unit_price) %> on <%= fmt.date(c.prev.recorded_on) %><%= c.prev.ref ? ' (' + c.prev.ref + ')' : '' %></div><% } else if (c && c.kind === 'currency') { %><div class="pchg cur">Previous price was in <%= c.prev.currency %> — not compared</div><% } %><% if (typeof flagNew !== 'undefined' && flagNew && !l.product_id) { %><div class="newprod"><span class="tag warn">New product</span> <button type="button" class="link small" data-addprod="<%= i %>">+ Add to my products</button></div><% } %></td><td class="muted"><%= l.sku || '—' %></td>
         <td class="right num"><%= Number(l.quantity).toLocaleString('en-US') %></td><td><%= l.unit || 'pcs' %></td>
         <td class="right num"><%= Number(l.unit_price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: Number(l.unit_price) !== 0 && Math.abs(Number(l.unit_price)) < 0.1 ? 4 : 2 }) %></td>
       <% } %>

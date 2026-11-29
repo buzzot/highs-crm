@@ -231,6 +231,19 @@
       <% }) %></tbody></table></div>
   </div>
   <% } %>
+  <% const PHs = typeof priceHist !== 'undefined' ? priceHist : []; if (PHs.length) { %>
+  <div class="cd-card">
+    <h2>Price history <span class="cnt"><%= PHs.length %></span><span class="muted small">what each supplier PI charged for this product</span></h2>
+    <div class="tblwrap"><table class="cd-tbl">
+      <thead><tr><th>Date</th><th>Order / PO</th><th class="r">Qty</th><th class="r">Unit price</th><th class="r">Change</th></tr></thead>
+      <tbody><% PHs.forEach((h, i) => { const o = PHs[i + 1], d = o && o.currency === h.currency && Number(o.unit_price) ? (Number(h.unit_price) - Number(o.unit_price)) / Number(o.unit_price) * 100 : null; %>
+        <tr><td><%= fmt.date(h.recorded_on) %></td>
+          <td class="c-main"><% if (h.po_id) { %><a href="/admin/purchasing/<%= h.po_id %>"><strong><%= h.supplier_pos && h.supplier_pos.ref || 'PO' %></strong></a><% } %><div class="muted small clipd"><%= [h.suppliers && h.suppliers.name, h.orders && h.orders.order_no].filter(Boolean).join(' · ') %></div></td>
+          <td class="r"><%= fmt.num(h.quantity, 0) %></td><td class="r"><%= fmt.money(h.unit_price, h.currency, 4) %></td>
+          <td class="r"><% if (d != null && Math.abs(d) >= 0.05) { %><span class="pchg-tag <%= d > 0 ? 'up' : 'down' %>"><%= (d > 0 ? '▲ +' : '▼ ') + d.toFixed(1) %>%</span><% } else { %><span class="muted">—</span><% } %></td></tr>
+      <% }) %></tbody></table></div>
+  </div>
+  <% } %>
 </section>
 
 <%# ---------------- Photos & Documents ---------------- %>

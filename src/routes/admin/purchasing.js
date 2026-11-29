@@ -17,6 +17,7 @@ import { canDelete } from '../../lib/access.js';
 import { aiEnabled, extractSupplierPi } from '../../lib/ai.js';
 import { readXlsx, workbookToText } from '../../lib/xlsx-read.js';
 import { readCsv } from './imports.js';
+import { recordPrices, priceChanges } from '../../lib/price-history.js';
 import { piTotal, checkPi, paymentPlan, matchProducts } from '../../lib/supplier-pi.js';
 
 const r = Router();
@@ -44,7 +45,19 @@ r.get('/', async (req, res) => {
   const all = error ? [] : (await allQ).data || [];
   const supplier = supplierId ? (await admin.from('suppliers').select('id, name').eq('id', supplierId).maybeSingle()).data || { id: supplierId, name: 'this supplier' } : null;
   const counts = Object.fromEntries(SPO_STATUSES.map(s => [s, all.filter(x => x.status === s).length]));
+  // paid / partial / unpaid per PO: what we paid against the supplier's PI (our PO total while there is no PI yet)
+  const payInfo = {};
+  const poIds = (pos || []).map(x => x.id);
+  if (poIds.length) {
+    const [{ data: pis }, { data: pays }] = await Promise.all([
+      admin.from('supplier_pis').select('po_id, total, created_at').in('po_id', poIds).order('created_at', { ascending: false }),   // empty before migration 0037
+      admin.from('supplier_payments').select('po_id, amount').in('po_id', poIds),
+    ]);
+    const piTot = new Map(); (pis || []).forEach(x => { if (!piTot.has(x.po_id)) piTot.set(x.po_id, x.total); });
+    for (const x of pos || []) payInfo[x.id] = paymentPlan(piTot.has(x.id) ? piTot.get(x.id) : x.total, (pays || []).filter(y => y.po_id === x.id));
+  }
   res.render('admin/purchasing/index', {
+    payInfo,
     title: 'Purchasing', pos: pos || [], status, view, vcounts: viewCounts(counts, LV), q: String(req.query.q || '').slice(0, 80), unlinked, supplier, labels: SPO_LABEL, statuses: SPO_STATUSES, counts,
     kpi: { total: all.length, waiting: counts.sent, review: counts.replied, confirmed: counts.confirmed, drafts: counts.draft, unlinked: all.filter(x => !x.order_id && !['cancelled', 'declined'].includes(x.status)).length },
     error: error ? (missingTable(error) ? MIGRATION : error.message) : null,
@@ -257,9 +270,10 @@ r.post('/:id/pi', upload.array('files', 8), async (req, res) => {
   let newIds;
   try { newIds = [...await attach(req, po, req.files, 'other'), ...(await receivedDocs(po, pickIds(req.body))).map(d => d.id)]; } catch (e) { return back(res, to, { err: e.message }); }
   const file_doc_ids = [...(old?.file_doc_ids || []), ...newIds];
-  const q = pid ? admin.from('supplier_pis').update({ ...row, file_doc_ids }).eq('id', pid) : admin.from('supplier_pis').insert({ ...row, file_doc_ids, created_by: req.user.id });
-  const { error } = await q;
+  const q = pid ? admin.from('supplier_pis').update({ ...row, file_doc_ids }).eq('id', pid).select('id').single() : admin.from('supplier_pis').insert({ ...row, file_doc_ids, created_by: req.user.id }).select('id').single();
+  const { data: saved, error } = await q;
   if (error) return back(res, to, { err: migErr(error) });
+  await recordPrices(po, { id: saved.id, lines, currency, pi_date: row.pi_date });
   await log({ entityType: ent(po)[0], entityId: ent(po)[1], action: 'supplier_pi_saved', actorId: req.user.id, detail: { note: `${po.ref}: ${money(chk.total, currency)}` } });
   if (req.body.act !== 'approve') return back(res, to, chk.matches ? { msg: `Draft saved — total ${money(chk.total, currency)} matches the PI. Approve it when you have checked the lines.` } : { msg: `Draft saved — lines total ${money(chk.total, currency)}${chk.declared != null ? `, the PI says ${money(chk.declared, currency)}` : ''}.` });
   if (!lines.every(l => l.product_id)) return back(res, to, { err: 'Not approved, saved as a draft — some lines are not in your product list yet. Add them as products first.' });
@@ -291,7 +305,7 @@ r.post('/:id/pi/:pid/line/:i/product', async (req, res) => {
   const po = await load(req.params.id);
   if (!po) return notFound(res, 'Purchase order');
   const to = `/admin/purchasing/${po.id}#supplier-pi`;
-  const { data: pi } = await admin.from('supplier_pis').select('id, lines').eq('id', req.params.pid).eq('po_id', po.id).maybeSingle();
+  const { data: pi } = await admin.from('supplier_pis').select('id, lines, currency, pi_date').eq('id', req.params.pid).eq('po_id', po.id).maybeSingle();
   if (!pi) return notFound(res, 'Supplier PI');
   const i = Number(req.params.i), line = pi.lines?.[i];
   if (!Number.isInteger(i) || !line) return back(res, to, { err: 'Line not found.' });
@@ -303,6 +317,7 @@ r.post('/:id/pi/:pid/line/:i/product', async (req, res) => {
   if (error) return back(res, to, { err: /sku/.test(error.message) && /unique|duplicate/i.test(error.message) ? 'That SKU is already used by another product — leave it empty or use a different one.' : error.message });
   const lines = pi.lines.map((l, k) => (k === i ? { ...l, product_id: prod.id } : l));
   await admin.from('supplier_pis').update({ lines }).eq('id', pi.id);
+  await recordPrices(po, { id: pi.id, lines, currency: pi.currency, pi_date: pi.pi_date });
   await log({ entityType: 'product', entityId: prod.id, action: 'product_created_from_pi', actorId: req.user.id, detail: { note: `${po.ref}: ${name}` } });
   back(res, to, { msg: `“${name}” added to your products and linked to the PI line.` });
 });
@@ -354,8 +369,9 @@ r.post('/:id/pi/read', upload.array('files', 8), async (req, res) => {
     const currency = CURRENCIES.includes(ai.currency) ? ai.currency : po.currency;
     const chk = checkPi({ lines, declared: ai.printed_total });
     const ids = [...await attach(req, po, req.files, 'other'), ...picked.map(d => d.id)];
-    const { error } = await admin.from('supplier_pis').insert({ po_id: po.id, pi_no: ai.pi_no, pi_date: day(ai.pi_date), currency, lines, total: chk.total, declared_total: chk.declared, file_doc_ids: ids, notes: ai.notes || null, status: 'draft', created_by: req.user.id });
+    const { data: saved, error } = await admin.from('supplier_pis').insert({ po_id: po.id, pi_no: ai.pi_no, pi_date: day(ai.pi_date), currency, lines, total: chk.total, declared_total: chk.declared, file_doc_ids: ids, notes: ai.notes || null, status: 'draft', created_by: req.user.id }).select('id').single();
     if (error) return back(res, to, { err: migErr(error) });
+    await recordPrices(po, { id: saved.id, lines, currency, pi_date: day(ai.pi_date) });
     back(res, to, chk.matches ? { msg: `Read by AI — ${lines.length} lines, total ${money(chk.total, currency)} matches the PI. Check the lines, then approve it.${lines.some(l => !l.product_id) ? ` ${lines.filter(l => !l.product_id).length} line(s) are not in your product list yet — add them as products before approving.` : ''}` } : { err: `Read by AI as a draft — the lines add up to ${money(chk.total, currency)}${chk.declared != null ? ` but the PI says ${money(chk.declared, currency)}` : ''}. Check every line against the file before relying on it.` });
   } catch (e) { back(res, to, { err: `Could not read the file: ${e.message}` }); }
 });
@@ -415,7 +431,8 @@ r.get('/:id', async (req, res) => {
   ]);
   const sdocIds = [...(spis || []).flatMap(x => x.file_doc_ids || []), ...(spays || []).flatMap(x => x.proof_doc_ids || [])];
   const { data: sdocs } = sdocIds.length ? await admin.from('documents').select('id, title').in('id', sdocIds) : { data: [] };
-  res.render('admin/purchasing/detail', { aiOn: aiEnabled(), checkPi, paymentPlan, spis: spis || [], spays: spays || [], sdocs: sdocs || [], products: products || [], openOrders: openOrders || [], title: po.ref, po, supplier: po.suppliers, order: po.orders, responses: responses || [], docs: docs || [], labels: SPO_LABEL, replyTo: replyAddress(po.token, ''), msg: req.query.msg, err: req.query.err });
+  const pchg = spis?.[0] ? await priceChanges(po, spis[0]) : [];
+  res.render('admin/purchasing/detail', { pchg, aiOn: aiEnabled(), checkPi, paymentPlan, spis: spis || [], spays: spays || [], sdocs: sdocs || [], products: products || [], openOrders: openOrders || [], title: po.ref, po, supplier: po.suppliers, order: po.orders, responses: responses || [], docs: docs || [], labels: SPO_LABEL, replyTo: replyAddress(po.token, ''), msg: req.query.msg, err: req.query.err });
 });
 
 r.post('/:id', async (req, res) => {

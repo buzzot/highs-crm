@@ -28,6 +28,10 @@
     <% } else if (!chk.matches) { %><div class="alert err"><strong>The lines add up to <%= M(chk.total) %> but the supplier's PI says <%= M(chk.declared) %></strong> (difference <%= M(chk.diff) %>). Check quantities and prices against the file.</div><% } %>
     <% if (chk.samePo === false && pi.currency === po.currency) { %><div class="alert warn small">PI is <%= M(Math.abs(chk.vsPo)) %> <%= chk.vsPo > 0 ? 'higher' : 'lower' %> than our PO to the supplier.</div><% } %>
     <% if (pi.currency !== po.currency) { %><div class="alert warn small">The PI is in <%= pi.currency %>, our PO in <%= po.currency %> — amounts can't be compared directly.</div><% } %>
+    <% const _pc = (typeof pchg !== 'undefined' && pchg) ? pchg : []; const _ch = _pc.map((c, i) => ({ c, l: pi.lines[i] })).filter(x => x.c && (x.c.kind === 'up' || x.c.kind === 'down')); %>
+    <% if (_ch.length) { %><div class="alert warn pricewarn"><strong>Price changed on <%= _ch.length %> of <%= pi.lines.length %> line<%= pi.lines.length > 1 ? 's' : '' %> compared with the previous order.</strong>
+      <ul><% _ch.forEach(x => { %><li><%= x.l.description %>: <%= Number(x.c.prev.unit_price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) %> → <b><%= Number(x.l.unit_price).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 }) %></b> <span class="pchg-tag <%= x.c.kind %>"><%= x.c.pct != null ? (x.c.pct > 0 ? '+' : '') + x.c.pct.toFixed(1) + '%' : '' %></span> <span class="muted small">(<%= x.c.prev.ref ? x.c.prev.ref + ', ' : '' %><%= fmt.date(x.c.prev.recorded_on) %>)</span></li><% }) %></ul>
+      <span class="small">Ask the supplier why before approving, if this is unexpected.</span></div><% } %>
     <% const pf0 = docT(pi.file_doc_ids); %>
     <% if (pf0.length) { %>
     <div class="spifiles">
@@ -45,7 +49,7 @@
     </form>
     <% } %>
     <% if (newLines.length) { %><div class="alert warn"><strong><%= newLines.length === 1 ? '1 product on this PI is' : newLines.length + ' products on this PI are' %> not in your product list yet.</strong> Add <%= newLines.length === 1 ? 'it' : 'them' %> first — a PI can be approved only when every line is a product record. <%= newLines.map(x => x.l.description).join(' · ').slice(0, 160) %></div><% } %>
-    <%- include('po_lines', { lines: pi.lines, currency: pi.currency, edit: false, flagNew: true }) %>
+    <%- include('po_lines', { lines: pi.lines, currency: pi.currency, edit: false, flagNew: true, chg: _pc }) %>
     <div class="spiacts">
       <button type="button" class="btn" onclick="var d=document.querySelector('#supplier-pi details.spiedit');d.open=true;d.scrollIntoView({behavior:'smooth',block:'nearest'})">Edit PI</button>
       <% if (typeof aiOn !== 'undefined' && aiOn) { %><button type="button" class="btn" onclick="document.getElementById('spiai').showModal()">Read a new file with AI</button><% } %>

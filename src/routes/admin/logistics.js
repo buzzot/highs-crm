@@ -1,3 +1,4 @@
+import { contactEmails } from '../../lib/org-contacts.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
 import { log } from '../../lib/activity.js';
@@ -261,6 +262,7 @@ r.get('/shipments/:id', async (req, res) => {
   ]);
   const clientEmails = []; const seen = new Set();
   const addEmail = (email, label) => { const e = String(email || '').trim().toLowerCase(); if (e && !seen.has(e)) { seen.add(e); clientEmails.push({ email: e, label }); } };
+  (await contactEmails(order?.org_id)).sort((a, b) => b.is_default - a.is_default).forEach(c => addEmail(c.email, c.label));
   (people || []).forEach(p => addEmail(p.email, p.full_name));
   addEmail(pis?.[0]?.data?.buyer?.email, pis?.[0]?.data?.buyer?.contact);
   const totalCost = (costs || []).reduce((t, c) => t + Number(c.amount) * Number(c.fx_to_order || 1), 0);

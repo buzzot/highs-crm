@@ -150,7 +150,11 @@
   <section class="card">
     <div class="pi-ch"><span class="n">6</span><h2>Send to the client</h2></div>
     <div class="pi-g2">
+      <div>
       <label>Send to (email) <input name="send_to" id="sendTo" value="<%= b.email || '' %>"></label>
+      <% if ((typeof people !== 'undefined' ? people : []).length) { %><div class="pplpick" id="pplPick"><span class="muted small">Add from people:</span>
+        <% people.forEach(c => { %><button type="button" class="chip" data-email="<%= c.email %>" title="<%= c.email %>"><%= c.label || c.email %><%= c.is_default ? ' ★' : '' %></button><% }) %></div><% } %>
+      </div>
       <label>Message <span class="muted small">optional, added to the email</span><input name="message" placeholder="Added to the email"></label>
     </div>
     <p class="muted small pi-mt0">The PDF is emailed and also kept in the order's documents, where the client can download it.</p>
@@ -194,6 +198,17 @@
   const num = v => { const x = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(x) ? x : 0; };
   const fmt = n => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const TODAY = new Date().toISOString().slice(0, 10);
+  (function () {   // people of the company: click to add / remove their address in "Send to"
+    var box = document.getElementById('pplPick'), to = document.getElementById('sendTo'); if (!box || !to) return;
+    var list = function () { return to.value.split(/[,;\s]+/).filter(Boolean); };
+    var mark = function () { var cur = list().map(function (x) { return x.toLowerCase(); }); box.querySelectorAll('.chip').forEach(function (c) { c.classList.toggle('on', cur.indexOf(c.dataset.email) > -1); }); };
+    box.addEventListener('click', function (e) {
+      var c = e.target.closest('.chip'); if (!c) return; var em = c.dataset.email, cur = list(), i = cur.map(function (x) { return x.toLowerCase(); }).indexOf(em);
+      if (i > -1) cur.splice(i, 1); else cur.push(em);
+      to.value = cur.join(', '); to.dispatchEvent(new Event('input', { bubbles: true })); mark();
+    });
+    to.addEventListener('input', mark); mark();
+  })();
   let dirty = false, sending = false;
   const q = (s, r) => Array.from((r || F).querySelectorAll(s));
   const renumber = () => {

@@ -9,6 +9,7 @@ import { usageSummary, setCompanyAi } from '../../lib/ai-access.js';
 import { getPrices } from '../../lib/ai-usage.js';
 import { ACTIVITY_TYPES, validateActivity, validateCompany, withLastLogin } from '../../lib/crm.js';
 import { clientFollowups, canActOn, isoDate } from '../../lib/followups.js';
+import { listContacts, contactBody } from '../../lib/org-contacts.js';
 import { canAssign, levelOf } from '../../lib/access.js';
 
 const ORG_FIELDS = ['name', 'registration_no', 'tax_id', 'address', 'postal_code', 'city', 'country', 'delivery_address', 'phone', 'email', 'website', 'default_currency', 'notes'];
@@ -128,16 +129,49 @@ async function renderDetail(req, res, extra = {}) {
   // last meaningful activity: a request or order changed, or a call / meeting / note logged by the team (system events such as sign-ins are not counted)
   const stamps = [...(requests || []).map(q => q.updated_at || q.created_at), ...(orders || []).map(o => o.updated_at || o.created_at), ...(events || []).filter(e => String(e.action).startsWith('crm_')).map(e => e.detail?.date ? e.detail.date + 'T12:00:00Z' : e.created_at)].filter(Boolean).sort();
   kpi.lastActivity = stamps.pop() || null;
+  const people = await listContacts(id);
   const aiUse = await usageSummary('organization', id);
   const names = Object.fromEntries(staff.map(x => [x.id, x.name]));
   res.status(extra.status || 200).render('admin/clients/detail', {
-    aiUse, aiPrices: await getPrices(), title: client.name, org: client, members: memberRows(users || [], invites || []), invShow: takeInvite(req, res), requests: requests || [], orders: orders || [],
+    people, aiUse, aiPrices: await getPrices(), title: client.name, org: client, members: memberRows(users || [], invites || []), invShow: takeInvite(req, res), requests: requests || [], orders: orders || [],
     events: events || [], eventLimit: EVENT_LIMIT, activityTypes: ACTIVITY_TYPES, kpi, msg: req.query.msg, err: req.query.err,
     followups: fu.rows.map(f => ({ ...f, owner_name: names[f.owner_id] || null })), followReady: fu.ready, staffChoices: staff, canEdit: true,
     canAssignOwner: canAssign(req.user), meId: req.user.id, edit: null, act: null, openDlg: null, ...extra,
   });
 }
 const EVENT_LIMIT = 200;
+// ---- contact people of the company ----
+const peopleBack = (res, id, o = {}) => res.redirect(`/admin/clients/${id}?` + (o.err ? 'err=' + encodeURIComponent(o.err) : 'msg=' + encodeURIComponent(o.msg || 'Saved.')) + '#overview');
+const noTable = e => (/org_contacts/.test(e?.message || '') ? 'Run supabase/migrations/0046_org_contacts.sql in the Supabase SQL editor first.' : e?.message);
+async function makeDefault(orgId, cid) {
+  await admin.from('org_contacts').update({ is_default: false }).eq('org_id', orgId).eq('is_default', true);
+  await admin.from('org_contacts').update({ is_default: true }).eq('id', cid).eq('org_id', orgId);
+}
+r.post('/:id/people', async (req, res) => {
+  const { values, error } = contactBody(req.body);
+  if (error) return peopleBack(res, req.params.id, { err: error });
+  const had = (await listContacts(req.params.id)).length;
+  const { data, error: e } = await admin.from('org_contacts').insert({ ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v || null])), name: values.name, org_id: req.params.id, created_by: req.user.id }).select('id').single();
+  if (e) return peopleBack(res, req.params.id, { err: noTable(e) });
+  if (had === 0 || req.body.is_default) await makeDefault(req.params.id, data.id);   // the first person is the default
+  peopleBack(res, req.params.id, { msg: `${values.name} added.` });
+});
+r.post('/:id/people/:cid', async (req, res) => {
+  const { values, error } = contactBody(req.body);
+  if (error) return peopleBack(res, req.params.id, { err: error });
+  const { error: e } = await admin.from('org_contacts').update({ ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v || null])), name: values.name }).eq('id', req.params.cid).eq('org_id', req.params.id);
+  if (e) return peopleBack(res, req.params.id, { err: noTable(e) });
+  if (req.body.is_default) await makeDefault(req.params.id, req.params.cid);
+  peopleBack(res, req.params.id, { msg: 'Person saved.' });
+});
+r.post('/:id/people/:cid/default', async (req, res) => { await makeDefault(req.params.id, req.params.cid); peopleBack(res, req.params.id, { msg: 'Default contact changed.' }); });
+r.post('/:id/people/:cid/delete', async (req, res) => {
+  const { data: c } = await admin.from('org_contacts').select('is_default').eq('id', req.params.cid).eq('org_id', req.params.id).maybeSingle();
+  await admin.from('org_contacts').delete().eq('id', req.params.cid).eq('org_id', req.params.id);
+  if (c?.is_default) { const rest = await listContacts(req.params.id); if (rest[0]) await makeDefault(req.params.id, rest[0].id); }   // someone is always the default
+  peopleBack(res, req.params.id, { msg: 'Person removed.' });
+});
+
 r.get('/:id', (req, res) => renderDetail(req, res));
 
 // log a call / meeting / note, optionally with a follow-up that becomes a real task (owner, due date, status)
