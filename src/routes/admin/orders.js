@@ -1,3 +1,4 @@
+import { orderFlags, FLAGS } from '../../lib/order-flags.js';
 import { listView, viewCounts } from '../../lib/list-view.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
@@ -31,6 +32,7 @@ const PACK_INFO = ['mode', 'pol', 'pod', 'incoterm', 'ready_date', 'marks', 'rem
 const MODES = ['Sea FCL', 'Sea LCL', 'Air', 'Express', 'Rail', 'Truck'];
 
 const r = Router();
+const list0 = d => d || [];
 const like = q => String(q || '').replace(/[,()%]/g, ' ').trim();
 const r2 = x => Math.round(Number(x || 0) * 100) / 100;
 
@@ -47,6 +49,17 @@ r.get('/', async (req, res) => {
   const { view: status, set } = listView(req.query.status, LV);
   if (set) q = q.in('status', set);
   if (req.query.client) q = q.eq('org_id', req.query.client);
+  // alarms over every active order (not narrowed by the list filters)
+  const todayStr = new Date().toISOString().slice(0, 10), activeSet = LV.active;
+  const [{ data: actOrders }, { data: actPos }] = await Promise.all([
+    admin.from('order_overview').select('id, status, expected_ship_date, latest_eta, payment_status, amount_due').in('status', activeSet),
+    admin.from('supplier_pos').select('order_id, status').not('order_id', 'is', null),   // empty before migration 0035
+  ]);
+  const posBy = {}; (actPos || []).forEach(x => (posBy[x.order_id] ||= []).push(x));
+  const flagOf = new Map(), flagCount = Object.fromEntries(FLAGS.map(f => [f.key, 0]));
+  (actOrders || []).forEach(o => { const k = orderFlags(o, posBy[o.id] || [], todayStr); flagOf.set(o.id, k); k.forEach(x => { flagCount[x]++; }); });
+  const flag = FLAGS.some(f => f.key === req.query.flag) ? req.query.flag : '';
+  if (flag) { const ids = [...flagOf.entries()].filter(([, k]) => k.includes(flag)).map(([id]) => id); q = q.in('id', ids.length ? ids : ['00000000-0000-0000-0000-000000000000']); }
   const s = like(req.query.q);
   const searchOr = `order_no.ilike.%${s}%,client_name.ilike.%${s}%,supplier_name.ilike.%${s}%`;
   if (s) q = q.or(searchOr);
@@ -60,6 +73,15 @@ r.get('/', async (req, res) => {
   const [{ data }, { data: all }, { data: clients }] = await Promise.all([
     q, admin.from('orders').select('status'), admin.from('organizations').select('id, name').order('name'),
   ]);
+  // owner names, supplier contacts and the items of the listed orders (for the hover card on the status)
+  const ids = list0(data).map(o => o.id), supIds = [...new Set(list0(data).map(o => o.supplier_id).filter(Boolean))], ownIds = [...new Set(list0(data).map(o => o.owner_id || o.created_by).filter(Boolean))];
+  const [{ data: itemRows }, { data: supRows }, { data: ownRows }] = await Promise.all([
+    ids.length ? admin.from('order_items').select('order_id, description, quantity').in('order_id', ids) : { data: [] },
+    supIds.length ? admin.from('suppliers').select('id, name, contact_name, phone, email, wechat').in('id', supIds) : { data: [] },
+    ownIds.length ? admin.from('profiles').select('id, full_name, email').in('id', ownIds) : { data: [] },
+  ]);
+  const itemsBy = {}; (itemRows || []).forEach(x => (itemsBy[x.order_id] ||= []).push({ d: x.description, q: x.quantity }));
+  const supBy = Object.fromEntries((supRows || []).map(x => [x.id, x])), ownBy = Object.fromEntries((ownRows || []).map(x => [x.id, x.full_name || x.email]));
   const byStatus = {};
   (all || []).forEach(o => { byStatus[o.status] = (byStatus[o.status] || 0) + 1; });
   // totals are shown in the company's default currency (orders may be in different currencies)
@@ -68,7 +90,7 @@ r.get('/', async (req, res) => {
   const live = list.filter(o => o.status !== 'cancelled');   // cancelled orders earn nothing: no margin, no profit, not in the totals
   await applyCashProfit(live);
   const totals = { goods: sumIn(settings, defCur, live.map(o => [o.subtotal, o.currency])), profit: sumIn(settings, defCur, live.map(o => [o.gross_profit, o.currency])), mixed: live.some(o => o.currency !== defCur) };
-  res.render('admin/orders/index', { title: 'Orders', closedHits, vcounts: viewCounts(byStatus, LV), totals, orders: list, byStatus, statuses: ORDER_STATUSES, status, clients: clients || [] });
+  res.render('admin/orders/index', { flags: FLAGS, flagCount, flag, flagOf: Object.fromEntries(flagOf), itemsBy, supBy, ownBy, activeCount: (actOrders || []).length, title: 'Orders', closedHits, vcounts: viewCounts(byStatus, LV), totals, orders: list, byStatus, statuses: ORDER_STATUSES, status, clients: clients || [] });
 });
 
 r.get('/new', async (req, res) => {

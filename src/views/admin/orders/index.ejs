@@ -3,25 +3,40 @@
   <h1>Orders</h1>
   <a class="btn primary" href="/admin/orders/new">+ New order</a>
 </div>
+<% const _fl = typeof flags !== 'undefined' ? flags : [], _fc = typeof flagCount !== 'undefined' ? flagCount : {}, _cf = typeof flag !== 'undefined' ? flag : ''; %>
+<% if (_fl.length) { %>
+<div class="otiles">
+  <a class="ot main <%= _cf ? '' : 'on' %>" href="/admin/orders" title="All active orders"><span class="on-n"><%= activeCount %></span><span class="on-l">Active orders</span></a>
+  <% _fl.forEach(f => { const n = _fc[f.key] || 0; %>
+  <a class="ot <%= f.tone %> <%= n ? 'has' : 'zero' %> <%= _cf === f.key ? 'on' : '' %>" href="/admin/orders?flag=<%= f.key %>" title="<%= f.hint %>"><span class="on-n"><%= n %></span><span class="on-l"><%= f.label %></span></a>
+  <% }) %>
+  <% if (_cf) { %><a class="ot clear" href="/admin/orders">✕ Clear filter</a><% } %>
+</div>
+<% } %>
 <%- include('../../partials/viewtabs', { base: '/admin/orders', view: status, counts: vcounts, statuses, byStatus, label: s => fmt.status(s), keep: (query.client ? 'client=' + query.client : '') }) %>
 <div class="card">
   <form class="row tight live-form" method="get" data-live>
-    <input type="hidden" name="status" value="<%= status %>">
+    <input type="hidden" name="status" value="<%= status %>"><% if (typeof flag !== 'undefined' && flag) { %><input type="hidden" name="flag" value="<%= flag %>"><% } %>
     <input name="q" value="<%= query.q || '' %>" placeholder="Order no, client, supplier…">
     <select data-picker="Client" name="client"><option value="">All clients</option><% clients.forEach(c => { %><option value="<%= c.id %>" <%= query.client === c.id ? 'selected' : '' %>><%= c.name %></option><% }) %></select>
     <button class="btn live-hide">Filter</button>
   </form>
   <div data-live-results>
   <table class="tbl">
-    <thead><tr><th>Order</th><th>Client</th><th>Supplier</th><th>Status</th><th class="right">Goods</th><th class="right">Cost</th><th class="right">Freight</th><th class="right">Margin</th><th class="right">Gross profit</th><th>Ship / ETA</th></tr></thead>
+    <thead><tr><th>Order</th><th>Client</th><th>Owner</th><th>Status</th><th class="right">Goods</th><th class="right">Cost</th><th class="right">Freight</th><th class="right">Margin</th><th class="right">Gross profit</th><th>Ship / ETA</th></tr></thead>
     <tbody>
     <% if (!orders.length) { %><tr><td colspan="10" class="muted"><%= status === 'open' && vcounts.closed && !query.q && !query.client ? 'No active orders — ' + vcounts.closed + ' closed (delivered or cancelled) are under Closed.' : 'No orders.' %></td></tr><% } %>
     <% let tg = 0, tp = 0; orders.forEach(o => { const cx = o.status === 'cancelled'; if (!cx) { tg += Number(o.subtotal||0); tp += Number(o.gross_profit||0); } %>
       <tr class="<%= cx ? 'dim' : '' %>">
         <td><a href="/admin/orders/<%= o.id %>"><strong><%= o.order_no %></strong></a><div class="muted small"><%= fmt.date(o.created_at) %></div></td>
         <td><%= o.client_name %></td>
-        <td class="small"><%= o.supplier_name || '—' %></td>
-        <td><span class="pill <%= o.status %>"><%= fmt.status(o.status) %></span></td>
+        <td class="small"><%= (typeof ownBy !== 'undefined' && ownBy[o.owner_id || o.created_by]) || '—' %></td>
+        <td><% const _sup = typeof supBy !== 'undefined' ? supBy[o.supplier_id] : null, _its = typeof itemsBy !== 'undefined' ? (itemsBy[o.id] || []) : []; const _fk = (typeof flagOf !== 'undefined' && flagOf[o.id]) || []; %>
+          <span class="pill <%= o.status %> hv" data-ord="<%= o.id %>"><%= fmt.status(o.status) %></span>
+          <% _fk.filter(k => k === 'late').forEach(() => { %><span class="latetag" title="Ship date or ETA has passed">late</span><% }) %>
+          <template id="ord-<%= o.id %>"><div class="oph"><strong><%= o.order_no %></strong><span class="muted"> · <%= fmt.status(o.status) %></span></div>
+            <div class="ops"><div class="opl">Supplier</div><% if (_sup || o.supplier_name) { %><b><%= (_sup && _sup.name) || o.supplier_name %></b><% if (_sup) { %><% [_sup.contact_name, _sup.phone, _sup.email, _sup.wechat && 'WeChat ' + _sup.wechat].filter(Boolean).forEach(x => { %><div class="muted"><%= x %></div><% }) %><% } %><% } else { %><span class="muted">No supplier yet</span><% } %></div>
+            <div class="opl">Items</div><% if (!_its.length) { %><div class="muted">No items</div><% } %><table class="opi"><% _its.slice(0, 12).forEach(it => { %><tr><td><%= it.d %></td><td class="r"><%= Number(it.q).toLocaleString('en-US') %></td></tr><% }) %></table><% if (_its.length > 12) { %><div class="muted">+ <%= _its.length - 12 %> more</div><% } %></template></td>
         <td class="right"><%= fmt.money(o.subtotal, o.currency, 0) %></td>
         <td class="right muted"><%= fmt.money(o.cost_total, o.currency, 0) %></td>
         <td class="right muted"><%= fmt.money(o.freight_total, o.currency, 0) %></td>
@@ -36,4 +51,21 @@
   <% if (closedHits) { %><div class="vhint"><%= closedHits %> more match<%= closedHits === 1 ? 'es' : '' %> in Closed orders · <a href="/admin/orders?status=closed&q=<%= encodeURIComponent(query.q || '') %><%= query.client ? '&client=' + query.client : '' %>">Show them</a></div><% } %>
   </div>
 </div>
+<div class="ordpop" id="ordpop" hidden></div>
+<script>
+(function () {
+  var pop = document.getElementById('ordpop'); if (!pop) return;
+  var cur = null;
+  function hide() { pop.hidden = true; cur = null; }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('.pill.hv'); if (!el) { if (cur && !e.target.closest('#ordpop')) hide(); return; }
+    if (cur === el) return; var t = document.getElementById('ord-' + el.dataset.ord); if (!t) return;
+    cur = el; pop.innerHTML = t.innerHTML; pop.hidden = false;
+    var r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var x = Math.min(r.left, window.innerWidth - w - 12), y = r.bottom + 6; if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    pop.style.left = Math.max(8, x) + 'px'; pop.style.top = y + 'px';
+  });
+  document.addEventListener('scroll', hide, true);
+})();
+</script>
 <%- include('../../partials/foot') %>
