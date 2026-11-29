@@ -154,6 +154,8 @@ const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 export function describeActivity(e) {
   const note = clean(e.detail?.note);
   let text = LABEL[e.action];
+  const stp = /^status_(\w+)$/.exec(e.action || '');
+  if (stp && e.entity_type === 'order') { const nm = v => clean(String(v || '').replace(/_/g, ' ')).replace(/^./, c => c.toUpperCase()); text = e.detail?.from ? `Status: ${nm(e.detail.from)} → ${nm(stp[1])}` : `Status: ${nm(stp[1])}`; }
   if (e.action === 'supplier_po_status') { const m = note.match(/:\s*(\w+)$/); text = `Supplier PO ${PO_STATUS[m?.[1]] || 'updated'}`; }
   if (!text) text = clean(e.action).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
   let record = note;
@@ -164,12 +166,14 @@ export function describeActivity(e) {
   return { text, record, href: activityHref(e) };
 }
 /** merge consecutive identical entries ("Product created ×3") and cap the list */
-export function groupActivity(rows, limit = 8) {
+export function groupActivity(rows, limit = 8, labels = {}) {
   const out = [];
   for (const e of rows) {
     const d = describeActivity(e), last = out[out.length - 1], who = e.who || e.profiles?.full_name || e.profiles?.email || '';
-    if (last && last.text === d.text && last.who === who) { last.n++; if (last.record !== d.record) last.record = ''; continue; }
-    out.push({ ...d, n: 1, who, at: e.created_at });
+    // merge only repeats on the same record by the same person (two different orders are never merged)
+    if (last && last.text === d.text && last.who === who && last.entity === e.entity_id) { last.n++; if (last.record !== d.record) last.record = ''; continue; }
+    const lb = labels[`${e.entity_type}:${e.entity_id}`] || {};
+    out.push({ ...d, n: 1, who, at: e.created_at, entity: e.entity_id, subject: lb.title || '', sub: lb.sub || '' });
   }
   return out.slice(0, limit);
 }

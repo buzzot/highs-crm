@@ -99,8 +99,10 @@
     <% if (!activity.length) { %><p class="db-empty">No activity yet.</p><% } else { %>
     <ul class="db-feed">
       <% activity.forEach(e => { %>
-        <li><span class="a"><% if (e.href) { %><a href="<%= e.href %>"><%= e.text %></a><% } else { %><%= e.text %><% } %><%= e.n > 1 ? ` ×${e.n}` : '' %><% if (e.record) { %><span class="muted"> · <%= e.record %></span><% } %></span>
-          <span class="m"><%= e.who || 'System' %> · <%= ago(e.at) %></span></li>
+        <li>
+          <span class="a"><% if (e.subject) { %><% if (e.href) { %><a href="<%= e.href %>"><strong><%= e.subject %></strong></a><% } else { %><strong><%= e.subject %></strong><% } %><% if (e.sub) { %><span class="muted"> · <%= e.sub %></span><% } %><% } else if (e.href) { %><a href="<%= e.href %>"><%= e.text %></a><% } %></span>
+          <span class="w"><%= e.text %><%= e.n > 1 ? ` ×${e.n}` : '' %><% if (e.record) { %><span class="muted"> · <%= e.record %></span><% } %></span>
+          <span class="m" title="<%= fmt.datetime(e.at) %>"><%= e.who || 'System' %> · <%= ago(e.at) %> · <%= fmt.datetime(e.at) %></span></li>
       <% }) %>
     </ul>
     <% } %>

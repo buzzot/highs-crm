@@ -88,3 +88,11 @@ test('arriving soon only counts shipments that are really in transit', () => {
   assert.equal(shipmentFlag({ status: 'booked', eta: '2026-11-02' }, today), null);
   assert.equal(shipmentFlag({ status: 'departed', eta: '2026-11-02', tracking_no: 'x' }, today).kind, 'soon');
 });
+
+test('activity feed: status text says from → to, and two orders are never merged', () => {
+  assert.equal(describeActivity({ entity_type: 'order', action: 'status_shipped', detail: { from: 'packed', to: 'shipped' } }).text, 'Status: Packed → Shipped');
+  const rows = ['o1', 'o2'].map(id => ({ entity_type: 'order', entity_id: id, action: 'status_shipped', created_at: 'x', profiles: { full_name: 'A' } }));
+  const g = groupActivity(rows, 8, { 'order:o1': { title: 'LT-1', sub: 'HTL' }, 'order:o2': { title: 'LT-2', sub: 'ACME' } });
+  assert.equal(g.length, 2);
+  assert.deepEqual([g[0].subject, g[0].sub, g[1].subject], ['LT-1', 'HTL', 'LT-2']);
+});

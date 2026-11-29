@@ -127,6 +127,21 @@ r.get('/', async (req, res) => {
     dueFollowups(today),   // client follow-ups due today or overdue (migration 0038)
   ]);
   const all = orders.data || [];
+  // what each activity row is about: order no + client, request ref, product name … (so the feed says WHICH record)
+  const actRows = (activity.data || []).slice(0, 40);
+  const actLabels = {};
+  (orders.data || []).forEach(o => { actLabels[`order:${o.id}`] = { title: o.order_no, sub: o.client_name }; });
+  const need = t => [...new Set(actRows.filter(x => x.entity_type === t && x.entity_id && !actLabels[`${t}:${x.entity_id}`]).map(x => x.entity_id))];
+  const [shRows, rqRows, prRows, suRows] = await Promise.all([
+    need('shipment').length ? safe(admin.from('shipments').select('id, orders(order_no, organizations(name))').in('id', need('shipment'))) : { data: [] },
+    need('request').length ? safe(admin.from('requests').select('id, ref, title, organizations(name)').in('id', need('request'))) : { data: [] },
+    need('product').length ? safe(admin.from('products').select('id, name, sku').in('id', need('product'))) : { data: [] },
+    need('supplier').length ? safe(admin.from('suppliers').select('id, name').in('id', need('supplier'))) : { data: [] },
+  ]);
+  (shRows.data || []).forEach(x => { actLabels[`shipment:${x.id}`] = { title: x.orders?.order_no ? 'Shipment · ' + x.orders.order_no : 'Shipment', sub: x.orders?.organizations?.name }; });
+  (rqRows.data || []).forEach(x => { actLabels[`request:${x.id}`] = { title: x.ref || x.title, sub: x.organizations?.name }; });
+  (prRows.data || []).forEach(x => { actLabels[`product:${x.id}`] = { title: x.name, sub: x.sku }; });
+  (suRows.data || []).forEach(x => { actLabels[`supplier:${x.id}`] = { title: x.name }; });
   await applyCashProfit(all);   // same profit rule as the Orders list (logistics-only orders: cash profit)
   const open = all.filter(isOpenOrder);
   const me = req.user.id, mgr = isManager(req.user);
@@ -168,7 +183,7 @@ r.get('/', async (req, res) => {
     title: 'Dashboard', kpi, today, attention,
     groups: groupCounts(open, all), summary: statusSummary(open),
     taskScope: scope, scopeCounts: { mine: mine.length, all: attentionAll.length }, canSwitch: !mgr, generatedAt: new Date(now).toISOString(),
-    shipments: shipRows.slice(0, 6), shipTotal: shipRows.length, activity: groupActivity(activity.data || [], 8),
+    shipments: shipRows.slice(0, 6), shipTotal: shipRows.length, activity: groupActivity(actRows, 8, actLabels),
     orders: open.slice(0, 8), openTotal: open.length, ago: t => elapsed(t, now), 
   });
 });
