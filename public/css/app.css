@@ -3235,8 +3235,19 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .ordpop{width:300px}
 
 .db-feed li .w{display:block;font-size:13px;margin-top:1px}
-/* top menu lines up with the page content (same 1480px frame, same 24px side padding) */
+/* top menu lines up with the page content (same 1480px frame, 24px side padding); the logo and the account menu stay at the edges */
 @media (min-width: 1001px) {
-  .topbar { padding-left: max(24px, calc((100% - 1480px) / 2 + 24px)); padding-right: max(24px, calc((100% - 1480px) / 2 + 24px)); }
+  .topbar .brand { flex: 0 0 auto; min-width: calc(max(24px, (100% - 1480px) / 2 + 24px) - 24px - 18px); }
   .db { max-width: none; }
 }
+
+.repsum .saveall{margin-left:auto;align-self:center}
+
+.rpop{position:fixed;z-index:60;width:300px;max-height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,30,50,.2);padding:12px 14px;font-size:13px}
+.rpop[hidden]{display:none}
+.rpop .rh{font-weight:600;margin-bottom:6px}.rpop .rh span{font-weight:400;color:var(--muted)}
+.rpop table{width:100%;border-collapse:collapse}.rpop td{padding:4px 0;border-top:1px solid var(--line-2,#eef0f4);vertical-align:top}.rpop td.r{text-align:right;white-space:nowrap;padding-left:10px;font-weight:600}
+.rpop .row2{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0}
+.rpop .st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;margin-right:4px}
+.st.ok{background:#e6f4ea;color:#1e7e4a}.st.wait{background:#fff3d6;color:#8a5a00}.st.est{background:#f1f3f7;color:#5b6577}
+.rep .repno[data-tip],.rep .repcell b[data-tip]{cursor:help;border-bottom:1px dotted #9aa5b5}

@@ -47,6 +47,8 @@ r.get('/', async (req, res) => {
     admin.from('profiles').select('id, full_name, email').in('role', ['admin', 'staff']),
     defaultCurrency(admin), getSettings(admin),
   ]);
+  const { data: itemRows } = ids.length ? await admin.from('order_items').select('order_id, description, quantity').in('order_id', ids) : { data: [] };   // for the hover on the order number
+  const itemsBy = {}; (itemRows || []).forEach(x => (itemsBy[x.order_id] ||= []).push({ d: x.description, q: x.quantity }));
   const poOf = new Map((pos.data || []).map(x => [x.id, x]));
   const { data: spay } = poOf.size ? await admin.from('supplier_payments').select('po_id, amount, currency, paid_on, created_at').in('po_id', [...poOf.keys()]) : { data: [] };   // empty before migration 0037
   const supPays = (spay || []).map(x => ({ ...x, order_id: poOf.get(x.po_id)?.order_id, suppliers: poOf.get(x.po_id)?.suppliers }));
@@ -64,7 +66,7 @@ r.get('/', async (req, res) => {
   const months = monthBuckets(live.map(o => ({ date: o.created_at, revenue: sumIn(settings, cur, [[o.subtotal, o.currency]]), profit: sumIn(settings, cur, [[o.gross_profit, o.currency]]) })), 6);
   const fin = { period, periods: PERIODS, months, scale: niceScale(Math.max(0, ...months.map(m => Math.max(m.revenue, m.profit)))), compact, orderCurs: [...new Set(live.map(o => o.currency).filter(Boolean))],
     kpi: { revenue: sumIn(settings, cur, inPeriod.map(o => [o.subtotal, o.currency])), profit: sumIn(settings, cur, inPeriod.map(o => [o.gross_profit, o.currency])), cashOnly: inPeriod.filter(o => !(Number(o.subtotal) > 0) && Number(o.gross_profit) !== 0).length } };
-  res.render('admin/report/index', { title: 'Report', ...rep, status, staffList: (staff.data || []).map(p => ({ id: p.id, name: p.full_name || p.email })), owner: UUID.test(String(req.query.owner || '')) ? req.query.owner : '', fin, level: levelOf(req.user) });
+  res.render('admin/report/index', { itemsBy, title: 'Report', ...rep, status, staffList: (staff.data || []).map(p => ({ id: p.id, name: p.full_name || p.email })), owner: UUID.test(String(req.query.owner || '')) ? req.query.owner : '', fin, level: levelOf(req.user) });
 });
 
 const sendZip = (res, name, buffer) => {

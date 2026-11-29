@@ -126,7 +126,7 @@ const RU = document.documentElement.lang === 'ru';   // Russian client portal: t
       } catch (e) { /* keep what is shown; Enter still submits the form normally */ }
     };
     form.addEventListener('input', e => { if (e.target.matches('input[type=search], input:not([type]), input[type=text]')) { clearTimeout(timer); timer = setTimeout(run, 300); } });
-    form.addEventListener('change', e => { if (e.target.matches('select')) run(); });
+    form.addEventListener('change', e => { if (e.target.matches('select, input[type=date]')) run(); });
     form.addEventListener('submit', e => { e.preventDefault(); clearTimeout(timer); run(); });
   });
 })();

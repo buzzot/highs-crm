@@ -4,7 +4,7 @@
   <div class="muted small">All orders · money in, money out and balance · shown in <%= cur %></div>
 </div>
 <div class="card">
-  <form class="row tight" method="get">
+  <form class="row tight live-form" method="get" data-live>
     <input name="q" value="<%= query.q || '' %>" placeholder="Order no, client, supplier…">
     <select name="status">
       <% [['active', 'Active (no cancelled)'], ['all', 'All'], ['confirmed', 'Confirmed'], ['in_production', 'In production'], ['shipped', 'Shipped'], ['delivered', 'Delivered'], ['closed', 'Closed'], ['cancelled', 'Cancelled']].forEach(s => { %><option value="<%= s[0] %>" <%= status === s[0] ? 'selected' : '' %>><%= s[1] %></option><% }) %>
@@ -13,14 +13,15 @@
     <select name="owner" title="Filter by owner / staff"><option value="">All staff</option><% _sl.forEach(p => { %><option value="<%= p.id %>" <%= _ow === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select>
     <label class="small muted">From <input type="date" name="from" value="<%= query.from || '' %>"></label>
     <label class="small muted">To <input type="date" name="to" value="<%= query.to || '' %>"></label>
-    <button class="btn">Filter</button>
-    <% if (rows.length) { %><a class="btn" href="/admin/report/archive-all?<%= new URLSearchParams(Object.fromEntries(Object.entries({ q: query.q, status, owner: query.owner, from: query.from, to: query.to }).filter(e => e[1]))).toString() %>" title="One zip with a folder per order (max 20 orders)">⬇ Save all (<%= rows.length %>)</a><% } %>
+    <button class="btn live-hide">Filter</button>
   </form>
+  <div data-live-results>
   <div class="repsum">
     <div><span>Income</span><b class="pos"><%= fmt.money(totals.income, cur, 0) %></b></div>
     <div><span>Expenses</span><b><%= fmt.money(totals.expense, cur, 0) %></b></div>
     <div><span>Balance</span><b class="<%= totals.balance < 0 ? 'neg' : 'pos' %>"><%= fmt.money(totals.balance, cur, 0) %></b></div>
     <div><span>Orders</span><b><%= rows.length %></b></div>
+    <% if (rows.length) { %><a class="btn saveall" href="/admin/report/archive-all?<%= new URLSearchParams(Object.fromEntries(Object.entries({ q: query.q, status, owner: query.owner, from: query.from, to: query.to }).filter(e => e[1]))).toString() %>" title="One zip with a folder per order (max 20 orders)">⬇ Save all (<%= rows.length %>)</a><% } %>
   </div>
   <div class="repwrap">
   <table class="tbl rep">
@@ -29,7 +30,8 @@
     <% if (!rows.length) { %><tr><td colspan="5" class="muted">No orders.</td></tr><% } %>
     <% rows.forEach(r => { const o = r.order; %>
       <tr class="<%= r.cancelled ? 'dim' : '' %>">
-        <td class="c-order"><a href="/admin/orders/<%= o.id %>" class="repno"><%= o.order_no %></a><div class="repsub"><%= o.client_name %></div><div class="repsub repdate"><%= fmt.date(o.created_at) %><% if (r.cancelled) { %> · cancelled<% } %><a class="repsave" href="/admin/report/<%= o.id %>/archive" title="Download all documents of this order as a zip (Client / Supplier / Logistics)">⬇ Save</a></div></td>
+        <td class="c-order"><a href="/admin/orders/<%= o.id %>" class="repno" data-tip="oi-<%= o.id %>"><%= o.order_no %></a>
+          <% const _it = (typeof itemsBy !== 'undefined' && itemsBy[o.id]) || []; %><template id="oi-<%= o.id %>"><div class="rh"><%= o.order_no %> <span>· items</span></div><% if (!_it.length) { %><div class="muted">No items</div><% } else { %><table><% _it.slice(0, 12).forEach(it => { %><tr><td><%= it.d %></td><td class="r"><%= Number(it.q).toLocaleString('en-US') %></td></tr><% }) %></table><% if (_it.length > 12) { %><div class="muted">+ <%= _it.length - 12 %> more</div><% } %><% } %></template><div class="repsub"><%= o.client_name %></div><div class="repsub repdate"><%= fmt.date(o.created_at) %><% if (r.cancelled) { %> · cancelled<% } %><a class="repsave" href="/admin/report/<%= o.id %>/archive" title="Download all documents of this order as a zip (Client / Supplier / Logistics)">⬇ Save</a></div></td>
         <td class="c-staff repsmall"><%= r.staff || '—' %></td>
         <td><div class="repcells">
           <% if (!r.incomes.length) { %><span class="repnone">—</span><% } %>
@@ -37,7 +39,7 @@
         </div></td>
         <td><div class="repcells">
           <% if (!r.expenses.length) { %><span class="repnone">—</span><% } %>
-          <% r.expenses.forEach(e => { %><div class="repcell <%= e.kind %> <%= e.est ? 'pend' : '' %>" title="<%= e.kind === 'freight' ? 'Logistics' : 'Supplier' %><%= e.est ? ' · estimate from order cost' : '' %><%= e.kind === 'freight' && !e.paid ? ' · not paid yet' : '' %>"><b><%= fmt.money(e.amount, e.currency, 0) %></b><span><%= e.name %></span></div><% }) %>
+          <% r.expenses.forEach((e, ei) => { %><% const _eid = 'ex-' + o.id + '-' + ei; const _st = e.est ? ['est', 'Estimate'] : e.paid ? ['ok', 'Paid'] : ['wait', 'Not paid']; %><div class="repcell <%= e.kind %> <%= e.est ? 'pend' : '' %>"><template id="<%= _eid %>"><div class="rh"><%= e.name %> <span>· <%= e.kind === 'freight' ? 'logistics' : 'supplier' %></span></div><div class="row2"><span><%= fmt.money(e.amount, e.currency, 2) %><%= e.label ? ' · ' + e.label : '' %></span><span><span class="st <%= _st[0] %>"><%= _st[1] %></span><%= e.date ? ' ' + fmt.date(e.date) : '' %></span></div><% if (e.est) { %><div class="muted">Not paid yet — taken from the order cost.</div><% } %></template><b data-tip="<%= _eid %>"><%= fmt.money(e.amount, e.currency, 0) %></b><span><%= e.name %></span></div><% }) %>
         </div></td>
         <td class="right c-bal"><b class="repbal <%= r.balance < 0 ? 'neg' : (r.balance > 0 ? 'pos' : '') %>"><%= fmt.money(r.balance, cur, 0) %></b></td>
       </tr>
@@ -46,6 +48,7 @@
   </table>
   </div>
   <p class="muted small">Income = confirmed client payments (faded = waiting for confirmation, not in the balance). Expenses = payments recorded to the supplier (or, until recorded, the supplier orders; faded = estimate from the order cost) plus logistics costs. Balance = income − expenses.</p>
+  </div>
 </div>
 <details class="db db-fold" id="finfold" open>
   <summary><span class="chev" aria-hidden="true"></span>Financial performance <span class="muted small">· revenue and gross profit, last 6 months</span></summary>
@@ -53,5 +56,21 @@
 </details>
 <script>
 (function () { var d = document.getElementById('finfold'); try { if (localStorage.getItem('finfold') === 'closed') d.open = false; d.addEventListener('toggle', function () { localStorage.setItem('finfold', d.open ? 'open' : 'closed'); }); } catch (e) {} })();
+</script>
+<div class="rpop" id="rpop" hidden></div>
+<script>
+(function () {
+  var pop = document.getElementById('rpop'); if (!pop) return; var cur = null;
+  function hide() { pop.hidden = true; cur = null; }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target.closest && e.target.closest('[data-tip]'); if (!el) { if (cur) hide(); return; }
+    if (cur === el) return; var t = document.getElementById(el.dataset.tip); if (!t) return;
+    cur = el; pop.innerHTML = t.innerHTML; pop.hidden = false;
+    var r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    var x = Math.min(r.left, window.innerWidth - w - 12), y = r.bottom + 6; if (y + h > window.innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    pop.style.left = Math.max(8, x) + 'px'; pop.style.top = y + 'px';
+  });
+  document.addEventListener('scroll', hide, true);
+})();
 </script>
 <%- include('../../partials/foot') %>
