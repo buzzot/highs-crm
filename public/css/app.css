@@ -1884,7 +1884,7 @@ dialog.catdlg[open] { display: flex; flex-direction: column; }
 @media (max-width:1000px){
   .db-main{display:flex;flex-direction:column;gap:20px}
   .db-col{display:contents}
-  .db-main .s-act{order:1}.db-main .s-ord{order:2}.db-main .s-ship{order:3}.db-main .s-feed{order:4}
+  .db-main .s-ship{order:1}.db-main .s-act{order:2}.db-main .s-ord{order:3}.db-main .s-feed{order:4}
 }
 @media (min-width:1001px) and (max-width:1280px){.db-tbl .c-upd,.db-tbl .c-mode{display:none}}
 @media (max-width:560px){.db-tbl .c-upd,.db-tbl .c-mode{display:none}.db-tbl td.clip{max-width:120px}.db-tbl td{padding:0 6px}}

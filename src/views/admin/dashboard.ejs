@@ -25,28 +25,6 @@
 
 <div class="db-main">
 <div class="db-col">
-  <section class="db-card s-act" aria-labelledby="h-action">
-    <div class="db-ch"><h2 id="h-action">Action center</h2>
-      <% if (nCrit) { %><span class="chip crit"><%= nCrit %> critical</span><% } %><% if (nOver) { %><span class="chip over"><%= nOver %> overdue</span><% } %>
-      <% if (!nCrit && !nOver && attention.length) { %><span class="chip"><%= attention.length %> open</span><% } %>
-      <% if (canSwitch) { %><nav class="db-seg" aria-label="Task owner"><a href="/admin?scope=mine" class="<%= taskScope === 'mine' ? 'on' : '' %>" <%= taskScope === 'mine' ? 'aria-current=true' : '' %>>My tasks <b><%= scopeCounts.mine %></b></a><a href="/admin" class="<%= taskScope === 'all' ? 'on' : '' %>" <%= taskScope === 'all' ? 'aria-current=true' : '' %>>All tasks <b><%= scopeCounts.all %></b></a></nav><% } %></div>
-    <% if (!attention.length) { %>
-      <p class="db-empty"><span class="okmark">✓</span> <strong>All caught up.</strong> <%= taskScope === 'mine' ? 'Nothing is waiting on your records.' : 'Nothing is waiting for you.' %><br><span class="muted">Open <a href="/admin/sourcing">Requests</a> or <a href="/admin/rfqs">RFQs</a> to start something new.</span></p>
-    <% } else { %>
-    <ul class="db-act2">
-      <% const row = a => { %>
-        <li class="lv-<%= a.level %>"><a href="<%= a.href %>">
-          <span class="lvl"><%= LV[a.level] %></span>
-          <span class="main"><span class="t"><b><%= a.ref %></b><% if (a.party) { %> <span class="muted">· <%= trunc(a.party, 30) %></span><% } %></span><span class="a"><%= a.action %></span></span>
-          <span class="w"><%= a.when %><span class="cta"><%= a.cta %> →</span></span></a></li>
-      <% }; shownAttn.forEach(row) %>
-    </ul>
-    <% if (moreAttn.length) { %>
-      <details class="db-moreact"><summary>Show <%= moreAttn.length %> more</summary><ul class="db-act2"><% moreAttn.forEach(row) %></ul></details>
-    <% } %>
-    <% } %>
-  </section>
-
   <section class="db-card s-ship" aria-labelledby="h-ship">
     <div class="db-ch"><h2 id="h-ship">Shipments</h2><a class="more" href="/admin/logistics">View all<%= shipTotal > shipments.length ? ` (${shipTotal})` : '' %></a></div>
     <% if (!shipments.length) { %>
@@ -66,6 +44,28 @@
         </tr>
       <% }) %>
       </tbody></table></div>
+    <% } %>
+  </section>
+
+  <section class="db-card s-act" aria-labelledby="h-action">
+    <div class="db-ch"><h2 id="h-action">Action center</h2>
+      <% if (nCrit) { %><span class="chip crit"><%= nCrit %> critical</span><% } %><% if (nOver) { %><span class="chip over"><%= nOver %> overdue</span><% } %>
+      <% if (!nCrit && !nOver && attention.length) { %><span class="chip"><%= attention.length %> open</span><% } %>
+      <% if (canSwitch) { %><nav class="db-seg" aria-label="Task owner"><a href="/admin?scope=mine" class="<%= taskScope === 'mine' ? 'on' : '' %>" <%= taskScope === 'mine' ? 'aria-current=true' : '' %>>My tasks <b><%= scopeCounts.mine %></b></a><a href="/admin" class="<%= taskScope === 'all' ? 'on' : '' %>" <%= taskScope === 'all' ? 'aria-current=true' : '' %>>All tasks <b><%= scopeCounts.all %></b></a></nav><% } %></div>
+    <% if (!attention.length) { %>
+      <p class="db-empty"><span class="okmark">✓</span> <strong>All caught up.</strong> <%= taskScope === 'mine' ? 'Nothing is waiting on your records.' : 'Nothing is waiting for you.' %><br><span class="muted">Open <a href="/admin/sourcing">Requests</a> or <a href="/admin/rfqs">RFQs</a> to start something new.</span></p>
+    <% } else { %>
+    <ul class="db-act2">
+      <% const row = a => { %>
+        <li class="lv-<%= a.level %>"><a href="<%= a.href %>">
+          <span class="lvl"><%= LV[a.level] %></span>
+          <span class="main"><span class="t"><b><%= a.ref %></b><% if (a.party) { %> <span class="muted">· <%= trunc(a.party, 30) %></span><% } %></span><span class="a"><%= a.action %></span></span>
+          <span class="w"><%= a.when %><span class="cta"><%= a.cta %> →</span></span></a></li>
+      <% }; shownAttn.forEach(row) %>
+    </ul>
+    <% if (moreAttn.length) { %>
+      <details class="db-moreact"><summary>Show <%= moreAttn.length %> more</summary><ul class="db-act2"><% moreAttn.forEach(row) %></ul></details>
+    <% } %>
     <% } %>
   </section>
 </div>
