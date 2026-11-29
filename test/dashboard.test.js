@@ -96,3 +96,10 @@ test('activity feed: status text says from → to, and two orders are never merg
   assert.equal(g.length, 2);
   assert.deepEqual([g[0].subject, g[0].sub, g[1].subject], ['LT-1', 'HTL', 'LT-2']);
 });
+
+test('monthBuckets: contribution per owner when rows carry an owner', () => {
+  const m = monthBuckets([{ date: '2026-10-05', revenue: 10, profit: 2, owner: 'a' }, { date: '2026-10-09', revenue: 5, profit: 1, owner: 'a' }, { date: '2026-10-11', revenue: 7, profit: 3, owner: '' }], 6, new Date('2026-10-29T00:00:00Z'));
+  assert.deepEqual(m[5].by.a, { revenue: 15, profit: 3, orders: 2 });
+  assert.equal(m[5].by[''].revenue, 7);
+  assert.equal(m[5].revenue, 22);
+});

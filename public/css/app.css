@@ -3251,3 +3251,16 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .rpop .st{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;margin-right:4px}
 .st.ok{background:#e6f4ea;color:#1e7e4a}.st.wait{background:#fff3d6;color:#8a5a00}.st.est{background:#f1f3f7;color:#5b6577}
 .rep .repno[data-tip],.rep .repcell b[data-tip]{cursor:help;border-bottom:1px dotted #9aa5b5}
+
+.fin-chart{position:relative}
+.finsw{position:absolute;right:0;top:-6px;display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;color:var(--ink-2);user-select:none}
+.finsw input{position:absolute;opacity:0;pointer-events:none}
+.finsw .sw-track{width:34px;height:20px;border-radius:999px;background:#cfd6e0;position:relative;transition:background .15s}
+.finsw .sw-knob{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:left .15s}
+.finsw input:checked+.sw-track{background:var(--accent,#3a8a73)}.finsw input:checked+.sw-track .sw-knob{left:16px}
+.finsw input:focus-visible+.sw-track{outline:2px solid var(--accent,#3a8a73);outline-offset:2px}
+.fin-chart .bystaff{display:none}
+.fin-chart.by-staff .bystaff{display:inline}
+.fin-chart.by-staff rect.tot{display:none}
+.fin-chart .legend[hidden]{display:none}
+.fin-chart .legend-staff .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 5px 0 12px}

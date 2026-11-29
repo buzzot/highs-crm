@@ -14,7 +14,8 @@
       <div><dt>Revenue</dt><dd><%= mon(kpi.revenue) %></dd><dd class="sub"><%= periods[period] %></dd></div>
       <div><dt>Gross profit</dt><dd class="pro"><%= mon(kpi.profit) %></dd><dd class="sub"><%= margin != null ? margin.toFixed(1) + '% of revenue' : 'No sales revenue' %></dd></div>
     </dl>
-    <div class="fin-chart">
+    <div class="fin-chart" id="finchart">
+      <% const SK = fin.staffKey || []; if (SK.length) { %><label class="finsw" title="Show each person's contribution in a different colour"><input type="checkbox" id="finby"><span class="sw-track"><span class="sw-knob"></span></span> By staff</label><% } %>
       <% const W = 720, H = 210, L = 44, B = 26, T = 8, ph = H - B - T, bw = (W - L) / months.length; %>
       <svg class="db-chart" viewBox="0 0 <%= W %> <%= H %>" role="img" aria-label="Revenue and gross profit by month in <%= defCur %>">
         <% scale.ticks.forEach(t => { const y = T + ph - (t / scale.top) * ph; %>
@@ -24,14 +25,32 @@
         <% months.forEach((m, i) => { const x = L + i * bw, w = Math.min(26, bw * 0.24), hr = Math.max(0, m.revenue) / scale.top * ph, hp = Math.max(0, m.profit) / scale.top * ph, cx = x + bw / 2; %>
           <g class="mg"><title><%= m.long %>&#10;Revenue: <%= mon(m.revenue) %>&#10;Gross profit: <%= mon(m.profit) %>&#10;<%= m.orders %> order<%= m.orders === 1 ? '' : 's' %></title>
             <rect x="<%= x %>" y="0" width="<%= bw %>" height="<%= H - B %>" class="hit"/>
-            <rect x="<%= cx - w - 2 %>" y="<%= T + ph - Math.max(hr, m.revenue > 0 ? 2 : 0) %>" width="<%= w %>" height="<%= Math.max(hr, m.revenue > 0 ? 2 : 0) %>" class="rev" rx="3"/>
-            <rect x="<%= cx + 2 %>" y="<%= T + ph - Math.max(hp, m.profit > 0 ? 2 : 0) %>" width="<%= w %>" height="<%= Math.max(hp, m.profit > 0 ? 2 : 0) %>" class="pro" rx="3"/>
+            <rect x="<%= cx - w - 2 %>" y="<%= T + ph - Math.max(hr, m.revenue > 0 ? 2 : 0) %>" width="<%= w %>" height="<%= Math.max(hr, m.revenue > 0 ? 2 : 0) %>" class="rev tot" rx="3"/>
+            <rect x="<%= cx + 2 %>" y="<%= T + ph - Math.max(hp, m.profit > 0 ? 2 : 0) %>" width="<%= w %>" height="<%= Math.max(hp, m.profit > 0 ? 2 : 0) %>" class="pro tot" rx="3"/>
             <text x="<%= cx %>" y="<%= H - 8 %>" class="ax" text-anchor="middle"><%= m.label %></text>
+            <% if (SK.length && m.by) { let yr = T + ph, yp = T + ph; const top = {}; %>
+            <g class="bystaff">
+              <% SK.forEach(u => { const b = m.by[u.id]; if (!b) return; const a = Math.max(0, b.revenue) / scale.top * ph, c = Math.max(0, b.profit) / scale.top * ph; %>
+                <% if (a > 0) { yr -= a; %><rect x="<%= cx - w - 2 %>" y="<%= yr %>" width="<%= w %>" height="<%= a %>" fill="<%= u.color %>"><title><%= u.name %> · <%= m.long %>&#10;Revenue: <%= mon(b.revenue) %>&#10;Gross profit: <%= mon(b.profit) %></title></rect><% } %>
+                <% if (c > 0) { yp -= c; %><rect x="<%= cx + 2 %>" y="<%= yp %>" width="<%= w %>" height="<%= c %>" fill="<%= u.color %>" fill-opacity=".55" stroke="<%= u.color %>" stroke-width="1"><title><%= u.name %> · <%= m.long %>&#10;Gross profit: <%= mon(b.profit) %>&#10;Revenue: <%= mon(b.revenue) %></title></rect><% } %>
+              <% }) %>
+            </g>
+            <% } %>
           </g>
         <% }) %>
       </svg>
-      <p class="legend"><span class="sw rev"></span>Revenue <span class="sw pro"></span>Gross profit</p>
+      <p class="legend legend-tot"><span class="sw rev"></span>Revenue <span class="sw pro"></span>Gross profit</p>
+      <% if (SK.length) { %><p class="legend legend-staff" hidden><% SK.forEach(u => { %><span class="sw" style="background:<%= u.color %>"></span><%= u.name %> <% }) %><span class="muted small">· left bar revenue, right bar (lighter) gross profit</span></p><% } %>
     </div>
   </div>
   <% } %>
 </section>
+<script>
+(function () {
+  var cb = document.getElementById('finby'), box = document.getElementById('finchart'); if (!cb || !box) return;
+  function apply() { box.classList.toggle('by-staff', cb.checked); var a = box.querySelector('.legend-tot'), b = box.querySelector('.legend-staff'); if (a) a.hidden = cb.checked; if (b) b.hidden = !cb.checked; }
+  try { cb.checked = localStorage.getItem('finby') === '1'; } catch (e) {}
+  cb.addEventListener('change', function () { try { localStorage.setItem('finby', cb.checked ? '1' : '0'); } catch (e) {} apply(); });
+  apply();
+})();
+</script>

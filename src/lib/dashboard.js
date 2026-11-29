@@ -120,7 +120,11 @@ export function monthBuckets(rows, n = 6, nowDate = new Date()) {
     const d = new Date(Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth() - i, 1));
     out.push({ key: d.toISOString().slice(0, 7), label: d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' }), long: d.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }), revenue: 0, profit: 0, orders: 0 });
   }
-  rows.forEach(r => { const m = out.find(x => x.key === String(r.date).slice(0, 7)); if (m) { m.revenue += r.revenue; m.profit += r.profit; m.orders++; } });
+  rows.forEach(r => {
+    const m = out.find(x => x.key === String(r.date).slice(0, 7)); if (!m) return;
+    m.revenue += r.revenue; m.profit += r.profit; m.orders++;
+    if (r.owner !== undefined) { const b = ((m.by ||= {})[r.owner || ''] ||= { revenue: 0, profit: 0, orders: 0 }); b.revenue += r.revenue; b.profit += r.profit; b.orders++; }   // contribution per owner
+  });
   return out;
 }
 /** nice axis max + 4 ticks for a chart */

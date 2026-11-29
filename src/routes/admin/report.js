@@ -63,8 +63,12 @@ r.get('/', async (req, res) => {
   const live = (allOrders || []).filter(o => o.status !== 'cancelled');
   await applyCashProfit(live);
   const inPeriod = live.filter(o => o.created_at >= since);
-  const months = monthBuckets(live.map(o => ({ date: o.created_at, revenue: sumIn(settings, cur, [[o.subtotal, o.currency]]), profit: sumIn(settings, cur, [[o.gross_profit, o.currency]]) })), 6);
-  const fin = { period, periods: PERIODS, months, scale: niceScale(Math.max(0, ...months.map(m => Math.max(m.revenue, m.profit)))), compact, orderCurs: [...new Set(live.map(o => o.currency).filter(Boolean))],
+  const months = monthBuckets(live.map(o => ({ date: o.created_at, revenue: sumIn(settings, cur, [[o.subtotal, o.currency]]), profit: sumIn(settings, cur, [[o.gross_profit, o.currency]]), owner: o.owner_id || o.created_by || '' })), 6);
+  const STAFF_COLORS = ['#2f6fb5', '#e08a2c', '#7b5bc7', '#c2476b', '#2c9a8a', '#a1883a', '#4f7f3a', '#8d5a3b'];
+  const nameOf = new Map((staff.data || []).map(p => [p.id, p.full_name || p.email]));
+  const ownerIds = [...new Set(months.flatMap(m => Object.keys(m.by || {})))].sort((a, b) => (nameOf.get(a) || '~').localeCompare(nameOf.get(b) || '~'));
+  const staffKey = ownerIds.map((id, i) => ({ id, name: nameOf.get(id) || 'Unassigned', color: id ? STAFF_COLORS[i % STAFF_COLORS.length] : '#9aa5b5' }));
+  const fin = { staffKey, period, periods: PERIODS, months, scale: niceScale(Math.max(0, ...months.map(m => Math.max(m.revenue, m.profit)))), compact, orderCurs: [...new Set(live.map(o => o.currency).filter(Boolean))],
     kpi: { revenue: sumIn(settings, cur, inPeriod.map(o => [o.subtotal, o.currency])), profit: sumIn(settings, cur, inPeriod.map(o => [o.gross_profit, o.currency])), cashOnly: inPeriod.filter(o => !(Number(o.subtotal) > 0) && Number(o.gross_profit) !== 0).length } };
   res.render('admin/report/index', { itemsBy, title: 'Report', ...rep, status, staffList: (staff.data || []).map(p => ({ id: p.id, name: p.full_name || p.email })), owner: UUID.test(String(req.query.owner || '')) ? req.query.owner : '', fin, level: levelOf(req.user) });
 });
