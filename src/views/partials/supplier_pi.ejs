@@ -137,12 +137,13 @@
 
   <dialog id="sprec" class="bookdlg">
     <h2>Payment to supplier <span class="muted small">PI total <%= M(plan.total) %> · open <%= M(Math.max(0, plan.open)) %></span></h2>
-    <form method="post" action="/admin/purchasing/<%= po.id %>/payments" class="payrec dlg">
+    <form method="post" action="/admin/purchasing/<%= po.id %>/payments" class="payrec dlg" enctype="multipart/form-data">
       <label class="wide">Amount (<%= cur %>) <input name="amount" id="spamt" type="number" step="0.01" min="0.01" required></label>
       <div class="wide presets"><% [30, 50, 70].forEach(p => { %><button type="button" class="btn small" data-v="<%= (plan.total * p / 100).toFixed(2) %>" data-l="<%= p %>%"><%= p %>% = <%= M(plan.total * p / 100) %></button><% }) %><% if (plan.open > 0.004) { %><button type="button" class="btn small" data-v="<%= plan.open.toFixed(2) %>" data-l="Balance">Open balance = <%= M(plan.open) %></button><% } %></div>
       <label>Date <input type="date" name="paid_on" value="<%= new Date().toISOString().slice(0, 10) %>"></label>
       <label>Instalment <input name="label" id="splabel" placeholder="Deposit / Balance" autocomplete="off"></label>
       <label class="wide">Reference <input name="reference" placeholder="Bank ref / invoice no"></label>
+      <div class="wide dropwrap"><span class="muted small">Proof of payment — optional: bank slip, screenshot or PDF</span><div class="filedrop slim compact" data-dropzone data-max="8" data-max-mb="20" tabindex="0"><input type="file" name="files" multiple accept="image/*,.pdf" aria-label="Proof of payment"><span class="dicon"><%- icon('upload') %></span><strong data-drop-count>Drop, paste (⌘/Ctrl V) or <span class="dlink">browse</span></strong></div><div class="fgrid" data-drop-list></div></div>
       <div class="actions"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Record</button></div>
     </form>
   </dialog>
