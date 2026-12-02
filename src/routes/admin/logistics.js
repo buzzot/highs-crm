@@ -1,4 +1,6 @@
 import { contactEmails } from '../../lib/org-contacts.js';
+import { allForwarders, withPeople } from '../../lib/forwarder-contacts.js';
+import { companyBody, personBody, PERSON_ROLES } from '../../lib/forwarder-form.js';
 import { Router } from '../../lib/router.js';
 import { admin } from '../../lib/supabase.js';
 import { log } from '../../lib/activity.js';
@@ -37,10 +39,8 @@ r.get('/', async (req, res) => {
     .select('*, forwarders(name), orders(id, order_no, currency, organizations(name)), freight_costs(amount, fx_to_order, paid)')
     .order('eta', { ascending: true, nullsFirst: false });
   if (!showAll) q = q.neq('status', 'delivered');
-  const [{ data: shipments }, { data: forwarders }, { data: rfqReqs }] = await Promise.all([
-    q, admin.from('forwarders').select('*').order('name'),
-    admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), freight_rfqs!freight_rfqs_request_id_fkey(id, status, quote_amount, quote_currency, sent_at, forwarders(name)), freight_responses!freight_responses_request_id_fkey(id, received_at)')
-      .order('created_at', { ascending: false }).limit(20),
+  const [{ data: shipments }] = await Promise.all([
+    q,
   ]);
   const [settingsC, defCur] = [await getSettings(admin), await defaultCurrency(admin)];
   const list = (shipments || []).map(s => {
@@ -59,10 +59,16 @@ r.get('/', async (req, res) => {
     unpaid: sumIn(settingsC, defCur, list.map(s => [s.unpaid, s.orders?.currency])),
     exportMissing: list.filter(s => s.exportMissing).length,
   };
-  res.render('admin/logistics/index', { title: 'Logistics', shipments: list, forwarders: forwarders || [], kpi, showAll, today, quoteRequests: rfqReqs || [] });
+  res.render('admin/logistics/index', { title: 'Logistics', shipments: list, kpi, showAll, today });
 });
 
 // ---- freight quote requests ----
+
+r.get('/quotes', async (req, res) => {
+  const { data } = await admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), freight_rfqs!freight_rfqs_request_id_fkey(id, status, quote_amount, quote_currency, sent_at, forwarders(name)), freight_responses!freight_responses_request_id_fkey(id, received_at)')
+      .order('created_at', { ascending: false }).limit(20);
+  res.render('admin/logistics/quotes_list', { title: 'Freight quotes', quoteRequests: data || [] });
+});
 r.get('/quotes/:id', async (req, res) => {
   const { data: fr } = await admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), profiles(full_name, email)').eq('id', req.params.id).single();
   if (!fr) return notFound(res, 'Quote request');
@@ -182,18 +188,78 @@ r.post('/quotes/:id/rfq/:rid/status', async (req, res) => {
   back(res, `/admin/logistics/quotes/${req.params.id}`, { msg: 'Status updated.' });
 });
 
-// ---- forwarders ----
+// ---- forwarders (3PL) and their contact people ----
+const fwBack = (res, url, o = {}) => res.redirect(url + (url.includes('?') ? '&' : '?') + (o.err ? 'err=' + encodeURIComponent(o.err) : 'msg=' + encodeURIComponent(o.msg || 'Saved.')));
+const needMigration = e => (/forwarder_contacts|warehouse_address|receiving_hours|office_address|routes|website/.test(e?.message || '') ? 'Run supabase/migrations/0047_forwarder_contacts.sql in Supabase first.' : e?.message);
+async function makeFwDefault(fid, cid) {
+  await admin.from('forwarder_contacts').update({ is_default: false }).eq('forwarder_id', fid).eq('is_default', true);
+  await admin.from('forwarder_contacts').update({ is_default: true }).eq('id', cid).eq('forwarder_id', fid);
+}
+
+r.get('/forwarders', async (req, res) => {
+  const forwarders = await allForwarders();
+  res.render('admin/logistics/forwarders', { title: 'Forwarders (3PL)', forwarders, modes: SHIPMENT_MODES, msg: req.query.msg, err: req.query.err });
+});
 r.post('/forwarders', async (req, res) => {
-  const b = clean(req.body, ['name', 'contact_name', 'email', 'phone', 'wechat', 'notes']);
-  b.modes = [].concat(req.body.modes || []).filter(m => SHIPMENT_MODES.includes(m));
-  const { error } = await admin.from('forwarders').insert(b);
-  back(res, '/admin/logistics#forwarders', error ? { err: error.message } : { msg: 'Forwarder added.' });
+  const { values, error } = companyBody(req.body, SHIPMENT_MODES);
+  if (error) return fwBack(res, '/admin/logistics/forwarders', { err: error });
+  const { data, error: e } = await admin.from('forwarders').insert(values).select('id').single();
+  if (e) return fwBack(res, '/admin/logistics/forwarders', { err: needMigration(e) });
+  // optional first person typed in the "+ Forwarder" dialog
+  const first = personBody({ name: req.body.person_name, title: req.body.person_title, role: req.body.person_role, email: req.body.person_email, phone: req.body.person_phone, wechat: req.body.person_wechat });
+  if (req.body.person_name && !first.error) await admin.from('forwarder_contacts').insert({ ...first.values, role: first.values.role || null, forwarder_id: data.id, is_default: true, created_by: req.user.id });
+  fwBack(res, `/admin/logistics/forwarders/${data.id}`, { msg: 'Forwarder added.' });
+});
+r.get('/forwarders/:id', async (req, res) => {
+  const { data: f } = await admin.from('forwarders').select('*').eq('id', req.params.id).maybeSingle();
+  if (!f) return notFound(res, 'Forwarder');
+  const [fw] = await withPeople([f]);
+  const [{ data: ships }, { data: reqs }] = await Promise.all([
+    admin.from('shipments').select('id, mode, status, eta, orders(order_no)').eq('forwarder_id', f.id).order('created_at', { ascending: false }).limit(8),
+    admin.from('freight_rfqs').select('id, request_id, quote_amount, quote_currency, sent_at, freight_requests!freight_rfqs_request_id_fkey(ref)').eq('forwarder_id', f.id).order('sent_at', { ascending: false }).limit(8),
+  ]);
+  res.render('admin/logistics/forwarder', { title: f.name, f: fw, ships: ships || [], reqs: reqs || [], modes: SHIPMENT_MODES, roles: PERSON_ROLES, msg: req.query.msg, err: req.query.err });
 });
 r.post('/forwarders/:id', async (req, res) => {
-  const b = clean(req.body, ['name', 'contact_name', 'email', 'phone', 'wechat', 'notes']);
-  b.modes = [].concat(req.body.modes || []).filter(m => SHIPMENT_MODES.includes(m));
-  await admin.from('forwarders').update(b).eq('id', req.params.id);
-  back(res, '/admin/logistics#forwarders', { msg: 'Forwarder saved.' });
+  const to = `/admin/logistics/forwarders/${req.params.id}`;
+  const { values, error } = companyBody(req.body, SHIPMENT_MODES);
+  if (error) return fwBack(res, to, { err: error });
+  const { error: e } = await admin.from('forwarders').update(values).eq('id', req.params.id);
+  fwBack(res, to, e ? { err: needMigration(e) } : { msg: 'Forwarder saved.' });
+});
+r.post('/forwarders/:id/delete', async (req, res) => {
+  const { error } = await admin.from('forwarders').delete().eq('id', req.params.id);
+  if (error) return fwBack(res, `/admin/logistics/forwarders/${req.params.id}`, { err: /foreign key|violates/.test(error.message) ? 'This forwarder is used by shipments and cannot be deleted.' : error.message });
+  fwBack(res, '/admin/logistics/forwarders', { msg: 'Forwarder deleted.' });
+});
+r.post('/forwarders/:id/people', async (req, res) => {
+  const to = `/admin/logistics/forwarders/${req.params.id}`;
+  const { values, error } = personBody(req.body);
+  if (error) return fwBack(res, to, { err: error });
+  const { count } = await admin.from('forwarder_contacts').select('id', { count: 'exact', head: true }).eq('forwarder_id', req.params.id);
+  const wantsDefault = !!req.body.is_default || !count;
+  const { data, error: e } = await admin.from('forwarder_contacts').insert({ ...values, forwarder_id: req.params.id, is_default: false, created_by: req.user.id }).select('id').single();
+  if (e) return fwBack(res, to, { err: needMigration(e) });
+  if (wantsDefault) await makeFwDefault(req.params.id, data.id);
+  fwBack(res, to, { msg: `${values.name} added.` });
+});
+r.post('/forwarders/:id/people/:cid', async (req, res) => {
+  const to = `/admin/logistics/forwarders/${req.params.id}`;
+  const { values, error } = personBody(req.body);
+  if (error) return fwBack(res, to, { err: error });
+  const { error: e } = await admin.from('forwarder_contacts').update(values).eq('id', req.params.cid).eq('forwarder_id', req.params.id);
+  if (e) return fwBack(res, to, { err: needMigration(e) });
+  if (req.body.is_default) await makeFwDefault(req.params.id, req.params.cid);
+  fwBack(res, to, { msg: 'Person saved.' });
+});
+r.post('/forwarders/:id/people/:cid/default', async (req, res) => { await makeFwDefault(req.params.id, req.params.cid); fwBack(res, `/admin/logistics/forwarders/${req.params.id}`, { msg: 'Default contact changed.' }); });
+r.post('/forwarders/:id/people/:cid/delete', async (req, res) => {
+  const { data: p } = await admin.from('forwarder_contacts').select('id, is_default').eq('id', req.params.cid).eq('forwarder_id', req.params.id).maybeSingle();
+  if (p) {
+    await admin.from('forwarder_contacts').delete().eq('id', p.id);
+    if (p.is_default) { const { data: next } = await admin.from('forwarder_contacts').select('id').eq('forwarder_id', req.params.id).order('created_at').limit(1).maybeSingle(); if (next) await makeFwDefault(req.params.id, next.id); }
+  }
+  fwBack(res, `/admin/logistics/forwarders/${req.params.id}`, { msg: 'Person removed.' });
 });
 
 // ---- shipments ----

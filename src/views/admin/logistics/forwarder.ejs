@@ -1,0 +1,85 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/logistics_tabs', { active: 'forwarders' }) %>
+<a class="back" href="/admin/logistics/forwarders">← Forwarders</a>
+<div class="pagehead"><h1><%= f.name %></h1><div class="actions"><button type="button" class="btn" onclick="document.getElementById('editfw').showModal()">Edit company</button></div></div>
+<div class="fw-grid">
+  <div>
+    <div class="cd-card">
+      <h2>Company</h2>
+      <dl class="fw-kv">
+        <dt>Modes</dt><dd><% if ((f.modes || []).length) { %><% f.modes.forEach(m => { %><span class="tag"><%= fmt.status(m) %></span> <% }) %><% } else { %><span class="muted">—</span><% } %></dd>
+        <% [['Warehouse address', f.warehouse_address], ['Receiving hours', f.receiving_hours], ['Office address', f.office_address], ['Website', f.website], ['Routes / services', f.routes], ['Notes', f.notes]].forEach(([k, v]) => { %>
+        <dt><%= k %></dt><dd><% if (v && k === 'Website') { %><a href="<%= /^https?:/i.test(v) ? v : 'https://' + v %>" target="_blank" rel="noopener"><%= v %></a><% } else { %><%= v || '—' %><% } %></dd>
+        <% }) %>
+      </dl>
+    </div>
+    <div class="cd-card">
+      <h2>Recent shipments <span class="cnt"><%= ships.length %></span></h2>
+      <% if (!ships.length) { %><p class="muted small">No shipments with this forwarder yet.</p><% } else { %>
+      <ul class="plainlist small"><% ships.forEach(s => { %><li><a href="/admin/logistics/shipments/<%= s.id %>"><%= s.orders?.order_no || 'Shipment' %></a> · <%= fmt.status(s.mode) %> · <%= fmt.status(s.status) %><%= s.eta ? ' · ETA ' + fmt.date(s.eta) : '' %></li><% }) %></ul><% } %>
+      <h3>Quote requests</h3>
+      <% if (!reqs.length) { %><p class="muted small">No quote requests sent to this forwarder yet.</p><% } else { %>
+      <ul class="plainlist small"><% reqs.forEach(q => { %><li><a href="/admin/logistics/quotes/<%= q.request_id %>"><%= q.freight_requests?.ref || 'Request' %></a> · <%= fmt.datetime(q.sent_at) %><%= q.quote_amount != null ? ' · ' + fmt.money(q.quote_amount, q.quote_currency || 'USD') : ' · waiting' %></li><% }) %></ul><% } %>
+    </div>
+  </div>
+  <div class="cd-card" id="people">
+    <h2>People <span class="cnt"><%= f.people.length %></span><button type="button" class="more btn" onclick="openFwPerson()">+ Add person</button></h2>
+    <% if (!f.people.length) { %>
+      <p class="muted small">No contact people yet.<% if (f.email || f.contact_name) { %> This forwarder still has its old single contact (<%= [f.contact_name, f.email].filter(Boolean).join(' · ') %>) — add it as a person to keep it.<% } %></p>
+    <% } %>
+    <ul class="fwppl">
+      <% f.people.forEach(p => { %>
+      <li>
+        <div class="pl-main"><strong><%= p.name %></strong><% if (p.is_default) { %> <span class="tag ok">Default</span><% } %><% if (p.role) { %><span class="role"><%= p.role.charAt(0).toUpperCase() + p.role.slice(1) %></span><% } %><% if (p.title) { %><div class="muted small"><%= p.title %></div><% } %></div>
+        <div class="pl-ct small">
+          <% if (p.email) { %><a href="mailto:<%= p.email %>"><%= p.email %></a><% } %>
+          <% if (p.phone) { %><a href="tel:<%= String(p.phone).replace(/[^0-9+]/g, '') %>"><%= p.phone %></a><% } %>
+          <% if (p.wechat) { %><span title="WeChat">WeChat: <%= p.wechat %></span><% } %>
+        </div>
+        <div class="pl-act small">
+          <button type="button" class="link" data-person='<%= JSON.stringify({ id: p.id, name: p.name, title: p.title || "", role: p.role || "", email: p.email || "", phone: p.phone || "", wechat: p.wechat || "", is_default: !!p.is_default }) %>' onclick="openFwPerson(JSON.parse(this.dataset.person))">Edit</button>
+          <% if (!p.is_default) { %><form method="post" action="/admin/logistics/forwarders/<%= f.id %>/people/<%= p.id %>/default" class="inline"><button class="link">Make default</button></form><% } %>
+          <form method="post" action="/admin/logistics/forwarders/<%= f.id %>/people/<%= p.id %>/delete" class="inline" onsubmit="return confirm('Remove this person from <%= String(f.name).replace(/[\\'"]/g, '') %>?')"><button class="link danger">Remove</button></form>
+        </div>
+      </li>
+      <% }) %>
+    </ul>
+    <p class="muted small" style="margin-top:10px">Everyone with an email appears as a choice when you send a freight quote request. The default person is used first.</p>
+  </div>
+</div>
+
+<dialog class="senddlg" id="editfw">
+  <form method="post" action="/admin/logistics/forwarders/<%= f.id %>">
+    <h3>Edit company</h3>
+    <%- include('../../partials/fw_company_fields', { f }) %>
+    <div class="row between" style="margin-top:14px">
+      <button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button>
+      <button class="btn primary">Save</button>
+    </div>
+  </form>
+  <form method="post" action="/admin/logistics/forwarders/<%= f.id %>/delete" onsubmit="return confirm('Delete this forwarder? This cannot be undone.')" style="margin-top:10px"><button class="link danger small">Delete forwarder</button></form>
+</dialog>
+
+<dialog class="senddlg" id="fwpersondlg">
+  <form method="post" id="fwpersonform" action="/admin/logistics/forwarders/<%= f.id %>/people">
+    <h3 id="fwpersontitle">Add person</h3>
+    <label>Name <input name="name" required maxlength="120"></label>
+    <div class="row"><label>Title <input name="title" maxlength="120" placeholder="Operations / booking"></label>
+      <label>Role <select name="role"><option value="">—</option><% roles.forEach(r => { %><option value="<%= r %>"><%= r.charAt(0).toUpperCase() + r.slice(1) %></option><% }) %></select></label></div>
+    <div class="row"><label>Email <input type="email" name="email" maxlength="200"></label><label>Phone <input name="phone" maxlength="60"></label></div>
+    <label>WeChat <input name="wechat" maxlength="80"></label>
+    <label class="check"><input type="checkbox" name="is_default" value="1"> Default contact — used first when sending quote requests</label>
+    <div class="row between" style="margin-top:14px"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Save</button></div>
+  </form>
+</dialog>
+<script>
+function openFwPerson(p) {
+  var f = document.getElementById('fwpersonform'); f.reset();
+  f.action = '/admin/logistics/forwarders/<%= f.id %>/people' + (p ? '/' + p.id : '');
+  document.getElementById('fwpersontitle').textContent = p ? 'Edit person' : 'Add person';
+  if (p) ['name', 'title', 'role', 'email', 'phone', 'wechat'].forEach(function (k) { f.elements[k].value = p[k] || ''; });
+  f.elements.is_default.checked = !!(p && p.is_default);
+  document.getElementById('fwpersondlg').showModal();
+}
+</script>
+<%- include('../../partials/foot') %>

@@ -87,15 +87,8 @@
       <label>Destination <input name="pod" placeholder="Los Angeles, CA / door address"></label>
     </div>
     <label>Cargo notes <span class="muted small">— battery, fragile, needs pickup…</span><textarea name="remarks" rows="2">Estimated packing from the supplier's quote — the final packing list will follow.</textarea></label>
-    <% if (!forwarders.length) { %><p class="muted small">No forwarders yet — add them under <a href="/admin/logistics">Logistics</a>, or type email addresses below.</p><% } %>
-    <div class="fwlist">
-      <% forwarders.forEach(f => { %>
-        <label class="fwopt <%= f.email ? '' : 'noemail' %>">
-          <input type="checkbox" name="forwarder_ids" value="<%= f.id %>" <%= f.email ? '' : 'disabled' %>>
-          <span><strong><%= f.name %></strong><small><%= f.email || 'no email — WeChat only' %><%= f.wechat ? ' · WeChat ' + f.wechat : '' %></small></span>
-        </label>
-      <% }) %>
-    </div>
+    <% if (!forwarders.length) { %><p class="muted small">No forwarders yet — add them under <a href="/admin/logistics/forwarders">Logistics → Forwarders</a>, or type email addresses below.</p><% } %>
+    <%- include('../../partials/fw_pick', { forwarders }) %>
     <label>Other emails <span class="muted small">— comma separated</span><input name="extra_emails" placeholder="quotes@forwarder.com"></label>
     <label>Message <textarea name="message" rows="3" placeholder="e.g. Please quote door-to-door incl. US customs clearance. Pickup in Jiangsu."></textarea></label>
     <div class="actions"><button class="btn primary">✉ Send packing list</button>

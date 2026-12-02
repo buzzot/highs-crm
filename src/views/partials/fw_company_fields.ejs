@@ -1,0 +1,9 @@
+<%# fields of a forwarder company: f = existing forwarder or {} %>
+<% const F = typeof f !== 'undefined' && f ? f : {}; const MODES = ['sea_fcl','sea_lcl','air','rail','truck','express']; %>
+<label>Name <input name="name" value="<%= F.name || '' %>" required maxlength="160"></label>
+<div class="row"><% MODES.forEach(m => { %><label class="check"><input type="checkbox" name="modes" value="<%= m %>" <%= (F.modes || []).includes(m) ? 'checked' : '' %>> <%= fmt.status(m) %></label><% }) %></div>
+<label>Warehouse address <span class="muted small">— where cargo is delivered</span><textarea name="warehouse_address" rows="2" maxlength="600"><%= F.warehouse_address || '' %></textarea></label>
+<div class="row"><label>Receiving hours / cut-off <input name="receiving_hours" value="<%= F.receiving_hours || '' %>" maxlength="200" placeholder="Mon–Sat 09:00–18:00 · cut-off 16:00"></label><label>Website <input name="website" value="<%= F.website || '' %>" maxlength="200"></label></div>
+<label>Office address <input name="office_address" value="<%= F.office_address || '' %>" maxlength="400"></label>
+<label>Routes / services <textarea name="routes" rows="2" maxlength="600" placeholder="China → Russia (rail, truck) …"><%= F.routes || '' %></textarea></label>
+<label>Notes <textarea name="notes" rows="2" maxlength="2000"><%= F.notes || '' %></textarea></label>

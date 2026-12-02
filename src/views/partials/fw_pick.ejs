@@ -1,0 +1,13 @@
+<%# who to send a freight quote request to: forwarders (with their people), or just the default person %>
+<% const MS = f => (f.modes || []).length ? ' · ' + f.modes.map(m => m.replace('_', ' ').toUpperCase()).join(', ') : ''; %>
+<div class="fwlist">
+  <% forwarders.forEach(f => { const ppl = (f.people || []).filter(p => p.email); const dflt = ppl.find(p => p.is_default) || ppl[0]; const mail = dflt ? dflt.email : f.email; %>
+    <div class="fwopt <%= mail ? '' : 'noemail' %>">
+      <label>
+        <input type="checkbox" name="forwarder_ids" value="<%= f.id %>" <%= mail ? '' : 'disabled' %>>
+        <span><strong><%= f.name %></strong><small><%= mail ? (dflt ? dflt.name + ' · ' : '') + mail : 'no email — WeChat only' %><%= (dflt && dflt.wechat) || f.wechat ? ' · WeChat ' + ((dflt && dflt.wechat) || f.wechat) : '' %><%= MS(f) %></small></span>
+      </label>
+      <% if (ppl.length > 1) { %><div class="fwpeople"><span class="muted small">Or choose people:</span><% ppl.forEach(p => { %><label><input type="checkbox" name="person_ids" value="<%= p.id %>"> <%= p.name %><span class="muted small"><%= p.role ? ' · ' + p.role : '' %> · <%= p.email %></span></label><% }) %></div><% } %>
+    </div>
+  <% }) %>
+</div>

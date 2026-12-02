@@ -30,7 +30,7 @@ export async function emailFreightRequest({ rfq, supplierName, d, info, targets,
     const { data: row, error } = await admin.from('freight_rfqs').insert({ request_id: fr.id, order_id: null, forwarder_id: tg.fw?.id || null, sent_to: tg.email, channel: 'email', message: message || null, sent_by: user.id }).select('*').single();
     if (error) { failed.push(`${tg.email}: ${error.message}`); continue; }
     try {
-      const m = rfqEmail({ order, info, rows: d.rows, t: d.t, message, senderName: user.full_name, forwarderName: tg.fw?.contact_name || tg.fw?.name });
+      const m = rfqEmail({ order, info, rows: d.rows, t: d.t, message, senderName: user.full_name, forwarderName: tg.person?.name || tg.fw?.contact_name || tg.fw?.name });
       await sendEmail({ to: tg.email, ...m, subject: `${m.subject} ${subjectTag(fr.ref, row.token)}`, replyTo: replyAddress(row.token, user.email),
         attachments: [{ filename: `${fr.ref}-quotation-packing-list.xlsx`, content: draftRfqWorkbook({ order, info, rows: d.rows, t: d.t, ref: fr.ref, token: row.token }) }] });
       sent.push(tg.fw?.name || tg.email);

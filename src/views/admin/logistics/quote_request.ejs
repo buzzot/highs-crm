@@ -15,7 +15,7 @@
   ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
 %>
 <div class="pagehead">
-  <div><a class="back" href="/admin/logistics#quote-requests">← Logistics</a>
+  <div><a class="back" href="/admin/logistics/quotes">← Freight quotes</a>
     <h1><%= fr.ref %> · freight quote request</h1>
     <p class="muted"><% if (fr.orders) { %><a href="/admin/orders/<%= fr.orders.id %>/packing-list"><%= fr.orders.order_no %></a> · <%= fr.orders.organizations?.name || '' %> · <% } else if (fr.label) { %><% if (fr.rfq_id) { %><a href="/admin/rfqs/<%= fr.rfq_id %>"><%= fr.label %></a><% } else { %><%= fr.label %><% } %> · draft packing, no order yet · <% } %>sent <%= fmt.datetime(fr.created_at) %> by <%= fr.profiles?.full_name || fr.profiles?.email || '—' %></p></div>
   <% if (fr.orders) { %><div class="actions"><a class="btn" href="/admin/orders/<%= fr.orders.id %>/packing-list">Packing list</a></div><% } %>

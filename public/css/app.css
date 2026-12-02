@@ -3277,3 +3277,26 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .editgrid tr:hover .addto{opacity:1}
 .ctag{display:inline-block;font-size:11px;background:#e3f3ef;color:#2a7a68;border-radius:10px;padding:1px 8px;margin-left:6px}
 .ctag.b{background:#e6edfc;color:#3d63c4}
+
+/* Logistics sub-pages */
+.fw-sub{display:flex;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+.fw-sub a{padding:7px 14px;border-radius:8px;font-size:14px;color:var(--muted);text-decoration:none}
+.fw-sub a:hover{background:var(--line-2)}
+.fw-sub a.on{background:var(--surface);border:1px solid var(--line);color:var(--brand);font-weight:600}
+.fwtable td.fwn a strong{font-weight:600}
+.fwppl{list-style:none;margin:0;padding:0}
+.fwppl li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;gap:14px;padding:11px 0;border-top:1px solid var(--line-2);align-items:center}
+.fwppl li:first-child{border-top:0}
+.fwppl .pl-ct a{display:inline-block;margin-right:10px}
+.fwppl .role{font-size:11px;background:#eef2f7;color:#4a5a70;border-radius:10px;padding:1px 8px;margin-left:6px}
+.fw-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:start}
+.fw-kv{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:14px;margin:0}
+.fw-kv dt{color:var(--muted)}.fw-kv dd{margin:0;white-space:pre-line}
+@media(max-width:900px){.fw-grid{grid-template-columns:1fr}.fwppl li{grid-template-columns:1fr}}
+.fwopt .fwpeople{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.fwopt .fwpeople label{font-weight:400;font-size:13px;display:flex;gap:6px;align-items:center}
+.fwopt{flex-direction:column;gap:4px}
+.fwopt>label{display:flex;align-items:flex-start;gap:10px;margin:0;cursor:pointer}
+.fwopt .fwpeople{margin-left:26px;padding-top:4px;border-top:1px dashed var(--line-2)}
+.fwopt .fwpeople span.muted{display:inline}
+.fwopt:has(> label > input:checked){border-color:var(--accent);background:var(--accent-soft)}

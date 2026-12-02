@@ -13,6 +13,8 @@ import { CHECKABLE, isImage, toReview, unchecked, cleanReview, MAX_FILES, review
 import { back, notFound, getSettings, INCOTERMS } from '../../lib/util.js';
 import { answerUpload, uploadAnswerFiles } from '../../lib/rfq-answer-files.js';
 import { FREIGHT_MODES, cleanInfo, emailsIn, emailFreightRequest, recordWechatRequest } from '../../lib/freight-from-rfq.js';
+import { allForwarders, pickedForwarders } from '../../lib/forwarder-contacts.js';
+import { pickTargets } from '../../lib/forwarder-form.js';
 import { factoryPlace, draftPacking, draftPackingText, draftPackingWorkbook } from '../../lib/rfq-packing.js';
 import { withQuantities, keptFiles, placeFiles, cleanItems, cleanResponse, compare, currentResponses, rfqSupplierEmail, RFQ_STATUS_LABEL, RS_LABEL, RFQ_CURRENCIES } from '../../lib/rfq.js';
 
@@ -160,8 +162,8 @@ r.get('/:id/packing/:rs', async (req, res) => {
   if (!p) return notFound(res, 'RFQ');
   if (!p.resp) return back(res, `/admin/rfqs/${p.x.rfq.id}`, { err: 'This supplier has not sent prices yet.' });
   const d = draftPacking({ rfq: p.x.rfq, resp: p.resp });
-  const [{ data: forwarders }, sent] = await Promise.all([
-    admin.from('forwarders').select('*').order('name'),
+  const [forwarders, sent] = await Promise.all([
+    allForwarders(),
     admin.from('freight_requests').select('id, ref, created_at, info, freight_rfqs!freight_rfqs_request_id_fkey(id, status, quote_amount, quote_currency, sent_to, forwarders(name))').eq('rfq_id', p.x.rfq.id).order('created_at', { ascending: false }),
   ]);
   res.render('admin/rfqs/packing', { title: `Draft packing · ${p.x.rfq.ref}`, rfq: p.x.rfq, s: p.s, resp: p.resp, d, origin: factoryPlace(p.s.suppliers), text: draftPackingText({ origin: factoryPlace(p.s.suppliers), d }),
@@ -174,9 +176,9 @@ r.post('/:id/packing/:rs/send', async (req, res) => {
   const to = `/admin/rfqs/${p.x.rfq.id}/packing/${p.s.id}`;
   const d = draftPacking({ rfq: p.x.rfq, resp: p.resp });
   if (!d.rows.length) return back(res, to, { err: 'There is nothing to send yet — the draft packing list is empty.' });
-  const ids = [].concat(req.body.forwarder_ids || []).filter(Boolean);
-  const { data: fws } = ids.length ? await admin.from('forwarders').select('*').in('id', ids) : { data: [] };
-  const targets = [...(fws || []).filter(f => f.email).map(f => ({ fw: f, email: f.email })), ...emailsIn(req.body.extra_emails).map(email => ({ fw: null, email }))];
+  const fws = await pickedForwarders(req.body);
+  const targets = pickTargets(fws, req.body);
+  emailsIn(req.body.extra_emails).forEach(email => { if (!targets.some(t => t.email === email)) targets.push({ fw: null, email, person: null }); });
   if (!targets.length) return back(res, to, { err: 'Choose a forwarder with an email address, or type an email.' });
   try {
     const { fr, sent, failed } = await emailFreightRequest({ rfq: p.x.rfq, supplierName: p.s.suppliers?.name, d, info: cleanInfo(req.body), targets, message: String(req.body.message || '').trim().slice(0, 3000), user: req.user });

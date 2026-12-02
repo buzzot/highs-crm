@@ -1,0 +1,32 @@
+<%- include('../../partials/head') %>
+<%- include('../../partials/logistics_tabs', { active: 'forwarders' }) %>
+<div class="pagehead"><h1>Forwarders (3PL)</h1><div class="actions"><button type="button" class="btn primary" onclick="document.getElementById('newfw').showModal()">+ Forwarder</button></div></div>
+<div class="card">
+  <% if (!forwarders.length) { %><p class="muted">No forwarders yet. Add the freight companies you work with — several people, the warehouse address and anything else you need.</p><% } else { %>
+  <table class="tbl fwtable">
+    <thead><tr><th>Forwarder</th><th>Contact</th><th>Warehouse</th><th class="right">People</th></tr></thead>
+    <tbody>
+    <% forwarders.forEach(f => { const d = (f.people || []).find(p => p.is_default) || (f.people || [])[0]; %>
+      <tr>
+        <td class="fwn"><a href="/admin/logistics/forwarders/<%= f.id %>"><strong><%= f.name %></strong></a><div class="muted small"><% (f.modes || []).forEach(m => { %><span class="tag"><%= fmt.status(m) %></span> <% }) %></div></td>
+        <td class="small"><% if (d) { %><%= d.name %><% if ((f.people || []).length > 1) { %> <span class="muted">· +<%= f.people.length - 1 %> more</span><% } %><div class="muted"><%= d.email || d.phone || '' %></div><% } else if (f.email || f.contact_name) { %><%= f.contact_name || '' %><div class="muted"><%= f.email || '' %></div><% } else { %><span class="muted">—</span><% } %></td>
+        <td class="small"><%= (f.warehouse_address || '').split('\n')[0] || '—' %></td>
+        <td class="right"><span class="tag"><%= (f.people || []).length %></span></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+
+<dialog class="senddlg" id="newfw">
+  <form method="post" action="/admin/logistics/forwarders">
+    <h3>Add forwarder</h3>
+    <%- include('../../partials/fw_company_fields', { f: null }) %>
+    <h4 style="margin:14px 0 4px">First contact person <span class="muted small">— optional, more can be added after</span></h4>
+    <div class="row"><label>Name <input name="person_name" maxlength="120"></label><label>Title <input name="person_title" maxlength="120"></label></div>
+    <div class="row"><label>Email <input type="email" name="person_email" maxlength="200"></label><label>Phone <input name="person_phone" maxlength="60"></label><label>WeChat <input name="person_wechat" maxlength="80"></label></div>
+    <div class="row between" style="margin-top:14px"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Add forwarder</button></div>
+  </form>
+</dialog>
+<%- include('../../partials/foot') %>

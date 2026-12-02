@@ -137,15 +137,8 @@
     <h2>Request freight quotes</h2>
     <% if (!rows.length) { %><p class="muted">Add packing lines first.</p><% } else { %>
     <form method="post" action="/admin/orders/<%= order.id %>/packing-list/send">
-      <% if (!forwarders.length) { %><p class="muted small">No forwarders yet — add them under <a href="/admin/logistics">Logistics</a>, or type email addresses below.</p><% } %>
-      <div class="fwlist">
-        <% forwarders.forEach(f => { %>
-          <label class="fwopt <%= f.email ? '' : 'noemail' %>">
-            <input type="checkbox" name="forwarder_ids" value="<%= f.id %>" <%= f.email ? '' : 'disabled' %>>
-            <span><strong><%= f.name %></strong><small><%= f.email || 'no email — WeChat only' %><%= f.wechat ? ' · WeChat ' + f.wechat : '' %><%= (f.modes || []).length ? ' · ' + f.modes.map(m => m.replace('_', ' ').toUpperCase()).join(', ') : '' %></small></span>
-          </label>
-        <% }) %>
-      </div>
+      <% if (!forwarders.length) { %><p class="muted small">No forwarders yet — add them under <a href="/admin/logistics/forwarders">Logistics → Forwarders</a>, or type email addresses below.</p><% } %>
+      <%- include('../../partials/fw_pick', { forwarders }) %>
       <label>Other emails <span class="muted small">— comma separated</span><input name="extra_emails" placeholder="quotes@forwarder.com"></label>
       <label>Message <textarea name="message" rows="3" placeholder="e.g. Please quote door-to-door incl. US customs clearance. Pickup in Dongguan."></textarea></label>
       <div class="actions"><button class="btn primary">✉ Send packing list</button><span class="muted small">Each forwarder gets their own email with the Excel attached; replies come to you.</span></div>

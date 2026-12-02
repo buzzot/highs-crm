@@ -86,3 +86,19 @@ test('mixed cartons: a shared range keeps the leader count and does not renumber
   assert.equal(rows[1].cartons, 10); assert.equal(rows[2].carton_no, '11');
   assert.equal(totals(rows).cartons, 11); assert.equal(totals(rows).pieces, 251);
 });
+
+test('forwarder emails: default person, chosen people, no duplicate addresses', async () => {
+  const { pickTargets, personBody, companyBody } = await import('../src/lib/forwarder-form.js');
+  const fw = [
+    { id: 'f1', name: 'Jingyu', email: 'old@j.com', people: [{ id: 'p1', name: 'Anna', email: 'anna@j.com', is_default: true }, { id: 'p2', name: 'Chen', email: 'ops@j.com' }, { id: 'p3', name: 'NoMail', email: '' }] },
+    { id: 'f2', name: 'HTL', email: 'htl@x.com', people: [] },
+  ];
+  assert.deepEqual(pickTargets(fw, { forwarder_ids: ['f1', 'f2'] }).map(t => t.email), ['anna@j.com', 'htl@x.com']);
+  assert.deepEqual(pickTargets(fw, { person_ids: 'p2' }).map(t => t.email), ['ops@j.com']);
+  assert.deepEqual(pickTargets(fw, { forwarder_ids: 'f1', person_ids: ['p1', 'p2'] }).map(t => t.email), ['anna@j.com', 'ops@j.com']);
+  assert.equal(personBody({ name: '', email: '' }).error, 'Enter the name.');
+  assert.match(personBody({ name: 'A', email: 'bad' }).error, /email/);
+  assert.equal(personBody({ name: 'A', role: 'sales', email: 'A@X.com' }).values.email, 'a@x.com');
+  const c = companyBody({ name: 'X', modes: ['air', 'bogus'], warehouse_address: ' ' }, ['air', 'rail']);
+  assert.deepEqual(c.values.modes, ['air']); assert.equal(c.values.warehouse_address, null);
+});

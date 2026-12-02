@@ -11,6 +11,8 @@ import { readXlsx, workbookToText } from '../../lib/xlsx-read.js';
 import { readCsv } from './imports.js';
 import { normalizeRows, rowsFromSheet, totals as packTotals, packingText, packingSheet } from '../../lib/packing.js';
 import { packingData } from '../../lib/packing-store.js';
+import { allForwarders, pickedForwarders } from '../../lib/forwarder-contacts.js';
+import { pickTargets } from '../../lib/forwarder-form.js';
 import { rfqWorkbook } from '../../lib/quote-form.js';
 import { extractPacking, aiEnabled } from '../../lib/ai.js';
 import { uploadDocument } from '../../lib/storage.js';
@@ -404,8 +406,8 @@ r.post('/:id/packing/confirm', async (req, res) => {
 r.get('/:id/packing-list', async (req, res) => {
   const { order, rows, t, info } = await packingData(req.params.id);
   if (!order) return notFound(res, 'Order');
-  const [{ data: forwarders }, { data: rfqs }] = await Promise.all([
-    admin.from('forwarders').select('*').order('name'),
+  const [forwarders, { data: rfqs }] = await Promise.all([
+    allForwarders(),
     admin.from('freight_rfqs').select('*, forwarders(name), freight_requests!freight_rfqs_request_id_fkey(id, ref)').eq('order_id', order.id).order('sent_at', { ascending: false }),
   ]);
   const { data: cargoDocs } = await admin.from('documents').select('*').eq('entity_type', 'order').eq('entity_id', order.id).in('kind', INTERNAL_KINDS).order('created_at', { ascending: false });
@@ -435,10 +437,10 @@ r.post('/:id/packing-list/send', async (req, res) => {
   const { order, rows, t, info } = await packingData(id);
   if (!order) return notFound(res, 'Order');
   if (!rows.length) return back(res, `/admin/orders/${id}/packing-list`, { err: 'The packing list is empty.' });
-  const ids = [].concat(req.body.forwarder_ids || []).filter(Boolean);
-  const { data: fws } = ids.length ? await admin.from('forwarders').select('*').in('id', ids) : { data: [] };
+  const fws = await pickedForwarders(req.body);
   const extra = String(req.body.extra_emails || '').split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
-  const targets = [...(fws || []).filter(f => f.email).map(f => ({ fw: f, email: f.email })), ...extra.map(email => ({ fw: null, email }))];
+  const targets = pickTargets(fws, req.body);
+  extra.forEach(email => { if (!targets.some(t => t.email === email)) targets.push({ fw: null, email, person: null }); });
   if (!targets.length) return back(res, `/admin/orders/${id}/packing-list`, { err: 'Choose a forwarder with an email address, or type an email.' });
   const message = String(req.body.message || '').trim().slice(0, 3000);
   const { data: fr, error: frErr } = await admin.from('freight_requests').insert({
@@ -450,7 +452,7 @@ r.post('/:id/packing-list/send', async (req, res) => {
     const { data: rfq, error: rErr } = await admin.from('freight_rfqs').insert({ request_id: fr.id, order_id: id, forwarder_id: tg.fw?.id || null, sent_to: tg.email, channel: 'email', message: message || null, sent_by: req.user.id }).select('*').single();
     if (rErr) { failed.push(`${tg.email}: ${rErr.message}`); continue; }
     try {
-      const m = rfqEmail({ order, info, rows, t, message, senderName: req.user.full_name, forwarderName: tg.fw?.contact_name || tg.fw?.name });
+      const m = rfqEmail({ order, info, rows, t, message, senderName: req.user.full_name, forwarderName: tg.person?.name || tg.fw?.contact_name || tg.fw?.name });
       await sendEmail({ to: tg.email, ...m, subject: `${m.subject} ${subjectTag(fr.ref, rfq.token)}`, replyTo: replyAddress(rfq.token, req.user.email),
         attachments: [{ filename: `${fr.ref}-quotation-packing-list-${order.order_no}.xlsx`, content: rfqWorkbook({ order, info, rows, t, ref: fr.ref, token: rfq.token }) }] });
       sent.push(tg.fw?.name || tg.email);

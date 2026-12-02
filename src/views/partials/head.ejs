@@ -46,6 +46,10 @@
         { name: 'Catalog', on: path.startsWith('/admin/products') || inPricing, n: np.products || 0, title: prodTitle, items: [
           { href: '/admin/products', t: 'Products', d: 'Items, specs, photos, supplier prices', on: path.startsWith('/admin/products'), n: np.products, title: prodTitle },
           { href: '/admin/pricing', t: 'Pricing', d: 'Margins and price rules', on: inPricing } ] },
+        { name: 'Logistics', on: path.startsWith('/admin/logistics'), n: 0, title: '', items: [
+          { href: '/admin/logistics', t: 'Shipments', d: 'Bookings, tracking and freight costs', on: path.startsWith('/admin/logistics') && !path.startsWith('/admin/logistics/quotes') && !path.startsWith('/admin/logistics/forwarders') },
+          { href: '/admin/logistics/quotes', t: 'Freight quotes', d: 'Packing lists sent to forwarders and their answers', on: path.startsWith('/admin/logistics/quotes') },
+          { href: '/admin/logistics/forwarders', t: 'Forwarders (3PL)', d: 'Companies, contacts and warehouses', on: path.startsWith('/admin/logistics/forwarders') } ] },
       ];
     %>
       <a href="/admin" class="<%= path === '/admin' ? 'on' : '' %>">Dashboard</a>
@@ -57,7 +61,6 @@
         </div>
       </div>
       <% }) %>
-      <a href="/admin/logistics" class="<%= path.startsWith('/admin/logistics') ? 'on' : '' %>">Logistics</a>
       <% if (!isManager) { %><a href="/admin/report" class="<%= path.startsWith('/admin/report') ? 'on' : '' %>">Report</a><% } %>
     <% } else { %>
       <a href="/portal" class="<%= path === '/portal' ? 'on' : '' %>">Overview</a>
