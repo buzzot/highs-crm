@@ -1,9 +1,23 @@
-<%# fields of a forwarder company: f = existing forwarder or {} %>
-<% const F = typeof f !== 'undefined' && f ? f : {}; const MODES = ['sea_fcl','sea_lcl','air','rail','truck','express']; %>
-<label>Name <input name="name" value="<%= F.name || '' %>" required maxlength="160"></label>
-<div class="row"><% MODES.forEach(m => { %><label class="check"><input type="checkbox" name="modes" value="<%= m %>" <%= (F.modes || []).includes(m) ? 'checked' : '' %>> <%= fmt.status(m) %></label><% }) %></div>
-<label>Warehouse address <span class="muted small">— where cargo is delivered</span><textarea name="warehouse_address" rows="2" maxlength="600"><%= F.warehouse_address || '' %></textarea></label>
-<div class="row"><label>Receiving hours / cut-off <input name="receiving_hours" value="<%= F.receiving_hours || '' %>" maxlength="200" placeholder="Mon–Sat 09:00–18:00 · cut-off 16:00"></label><label>Website <input name="website" value="<%= F.website || '' %>" maxlength="200"></label></div>
-<label>Office address <input name="office_address" value="<%= F.office_address || '' %>" maxlength="400"></label>
-<label>Routes / services <textarea name="routes" rows="2" maxlength="600" placeholder="China → Russia (rail, truck) …"><%= F.routes || '' %></textarea></label>
-<label>Notes <textarea name="notes" rows="2" maxlength="2000"><%= F.notes || '' %></textarea></label>
+<%# fields of a forwarder company in two columns: f = existing forwarder or null; withPerson = also ask for a first contact person %>
+<% const F = typeof f !== 'undefined' && f ? f : {}; const MODES = ['sea_fcl','sea_lcl','air','rail','truck','express']; const WP = typeof withPerson !== 'undefined' && withPerson; %>
+<div class="fwcols">
+  <div class="fwcol">
+    <h4>Company</h4>
+    <label>Name <input name="name" value="<%= F.name || '' %>" required maxlength="160"></label>
+    <div class="fwmodes"><span class="muted small">Modes</span><div><% MODES.forEach(m => { %><label class="check"><input type="checkbox" name="modes" value="<%= m %>" <%= (F.modes || []).includes(m) ? 'checked' : '' %>> <%= fmt.status(m) %></label><% }) %></div></div>
+    <label>Warehouse address <span class="muted small">— where cargo is delivered</span><textarea name="warehouse_address" rows="3" maxlength="600"><%= F.warehouse_address || '' %></textarea></label>
+    <div class="row"><label>Receiving hours / cut-off <input name="receiving_hours" value="<%= F.receiving_hours || '' %>" maxlength="200" placeholder="Mon–Sat 09:00–18:00"></label><label>Website <input name="website" value="<%= F.website || '' %>" maxlength="200"></label></div>
+    <label>Office address <input name="office_address" value="<%= F.office_address || '' %>" maxlength="400"></label>
+  </div>
+  <div class="fwcol">
+    <% if (WP) { %>
+    <h4>First contact person <span class="muted small">— optional, more can be added after</span></h4>
+    <div class="row"><label>Name <input name="person_name" maxlength="120"></label><label>Title <input name="person_title" maxlength="120"></label></div>
+    <div class="row"><label>Email <input type="email" name="person_email" maxlength="200"></label><label>Phone <input name="person_phone" maxlength="60"></label></div>
+    <label>WeChat <input name="person_wechat" maxlength="80"></label>
+    <h4>Other</h4>
+    <% } else { %><h4>Services &amp; notes</h4><% } %>
+    <label>Routes / services <textarea name="routes" rows="2" maxlength="600" placeholder="China → Russia (rail, truck) …"><%= F.routes || '' %></textarea></label>
+    <label>Notes <textarea name="notes" rows="<%= WP ? 2 : 4 %>" maxlength="2000"><%= F.notes || '' %></textarea></label>
+  </div>
+</div>

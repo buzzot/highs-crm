@@ -19,14 +19,11 @@
   <% } %>
 </div>
 
-<dialog class="senddlg" id="newfw">
+<dialog class="senddlg fwdlg" id="newfw">
   <form method="post" action="/admin/logistics/forwarders">
     <h3>Add forwarder</h3>
-    <%- include('../../partials/fw_company_fields', { f: null }) %>
-    <h4 style="margin:14px 0 4px">First contact person <span class="muted small">— optional, more can be added after</span></h4>
-    <div class="row"><label>Name <input name="person_name" maxlength="120"></label><label>Title <input name="person_title" maxlength="120"></label></div>
-    <div class="row"><label>Email <input type="email" name="person_email" maxlength="200"></label><label>Phone <input name="person_phone" maxlength="60"></label><label>WeChat <input name="person_wechat" maxlength="80"></label></div>
-    <div class="row between" style="margin-top:14px"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Add forwarder</button></div>
+    <%- include('../../partials/fw_company_fields', { f: null, withPerson: true }) %>
+    <div class="row between" style="margin-top:16px"><button type="button" class="btn" onclick="this.closest('dialog').close()">Cancel</button><button class="btn primary">Add forwarder</button></div>
   </form>
 </dialog>
 <%- include('../../partials/foot') %>

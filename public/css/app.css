@@ -3300,3 +3300,15 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .fwopt .fwpeople{margin-left:26px;padding-top:4px;border-top:1px dashed var(--line-2)}
 .fwopt .fwpeople span.muted{display:inline}
 .fwopt:has(> label > input:checked){border-color:var(--accent);background:var(--accent-soft)}
+
+/* wide forwarder dialogs */
+.senddlg.fwdlg{width:min(960px,94vw);max-height:90vh;overflow:auto}
+.fwdlg .fwcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 32px;margin-top:6px}
+.fwdlg .fwcol h4{margin:10px 0 0;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fwdlg .fwcol .row{gap:12px}
+.fwdlg .fwmodes{margin:12px 0}
+.fwdlg .fwmodes>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.fwdlg .fwmodes label.check{margin:0;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer;text-transform:capitalize}
+.fwdlg .fwmodes label.check:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
+.fwdlg textarea{min-height:0}
+@media(max-width:760px){.fwdlg .fwcols{grid-template-columns:1fr}}
