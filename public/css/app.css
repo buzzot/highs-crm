@@ -3312,3 +3312,38 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .fwdlg .fwmodes label.check:has(input:checked){background:var(--accent-soft);border-color:var(--accent)}
 .fwdlg textarea{min-height:0}
 @media(max-width:760px){.fwdlg .fwcols{grid-template-columns:1fr}}
+
+/* ---------- air booking form review popup ---------- */
+dialog.bkdlg { border: 0; border-radius: 14px; padding: 0; width: min(1120px, calc(100vw - 32px)); max-height: calc(100vh - 32px); box-shadow: 0 24px 60px rgba(15, 30, 50, .35); color: var(--ink); overflow: hidden; }
+dialog.bkdlg::backdrop { background: rgba(15, 30, 50, .5); }
+dialog.bkdlg form { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.bk-hd { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: flex-start; gap: 14px; }
+.bk-hd h2 { margin: 0; font-size: 18px; }
+.bk-hd p { margin: 2px 0 0; font-size: 13px; }
+.bk-ref { display: inline-block; vertical-align: middle; margin-left: 6px; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 99px; background: var(--info-soft); color: var(--info); }
+.bk-ref:empty { display: none; }
+.bk-x { margin-left: auto; border: 0; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; }
+.bk-warn { margin: 14px 24px 0; padding: 9px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13px; }
+.bk-body { padding: 14px 24px; background: var(--bg); margin-top: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; overflow-y: auto; }
+.bk-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.bk-card h3 { margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+.bk-card h3 em { font-style: normal; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--accent); font-size: 12px; }
+.bk-card label { display: block; font-size: 12px; color: var(--ink-2); font-weight: 600; margin-bottom: 8px; }
+.bk-card input, .bk-card textarea, .bk-card select { width: 100%; margin-top: 3px; }
+.bk-card textarea { resize: vertical; }
+.bk-span { grid-column: 1 / -1; }
+.bk-g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-items: end; }
+.bk-card label.miss { color: var(--warn); }
+.bk-card label.miss input { border-color: #e7b25c; background: #fffaf0; }
+.bk-seg { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; padding-bottom: 7px; font-size: 13px; }
+.bk-seg > span { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.bk-seg label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
+.bk-seg input { width: auto; margin: 0; }
+.bk-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bk-tbl th { text-align: left; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.bk-tbl td { padding: 5px 6px; border-bottom: 1px solid var(--line-2); }
+.bk-tbl td input { margin: 0; }
+.bk-tbl th:nth-child(1), .bk-tbl th:nth-child(2) { width: 14%; } .bk-tbl th:nth-child(2) { width: 7%; } .bk-tbl th:nth-child(3), .bk-tbl th:nth-child(4) { width: 10%; }
+.bk-ft { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+.bk-ft > span { margin-right: auto; }
+@media (max-width: 760px) { .bk-body { grid-template-columns: 1fr; } .bk-g2 { grid-template-columns: 1fr; } }

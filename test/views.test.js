@@ -118,3 +118,10 @@ test('menu: grouped like Clients / Sourcing / Catalog, admin tools in the user m
   assert.match(html, /class="navgrp on">\s*<button[^>]*>Clients/);   // on an orders page the Clients group is lit
   assert.match(html, /Administration/); assert.match(html, /action="\/logout"/);
 });
+
+test('air shipment page shows the booking form popup', () => {
+  const l = pages['admin/logistics/shipment'];
+  const html = render(path.join(views, 'admin/logistics/shipment.ejs'), { ...l, s: { ...l.s, mode: 'air' } });
+  assert.match(html, /id="bk-dlg"/); assert.match(html, /Booking form…/);
+  assert.doesNotMatch(render(path.join(views, 'admin/logistics/shipment.ejs'), l), /id="bk-dlg"/);
+});

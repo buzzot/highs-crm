@@ -15,7 +15,7 @@ import multer from '../../lib/multer-utf8.js';
 import { uploadDocument, deleteDocument } from '../../lib/storage.js';
 import { getCompany, ciPdf, ciNo, packingListPdf } from '../../lib/purchase.js';
 import { packingData } from '../../lib/packing-store.js';
-import { bookingData, bookingPdf } from '../../lib/booking-form.js';
+import { bookingData, bookingPdf, applyForm } from '../../lib/booking-form.js';
 import { draftRfqWorkbook, pkgSummary, qtySummary } from '../../lib/rfq-packing.js';
 import { rfqWorkbook } from '../../lib/quote-form.js';
 import { totals as packTotals } from '../../lib/packing.js';
@@ -141,7 +141,7 @@ async function buildBookingForm(shipmentId, user) {
     packingData(s.order_id).catch(() => ({ rows: [] })),
   ]);
   const d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: user || {} });
-  return { s, order, pdf: bookingPdf(d), name: `Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf` };
+  return { s, order, d, pdf: bookingPdf(d), name: `Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf` };
 }
 
 // book an accepted quote: create the shipment (shipping order) and email the forwarder the booking confirmation
@@ -430,12 +430,22 @@ r.post('/shipments/:id/docs/packing-list', async (req, res) => {
   back(res, to, { msg: `Packing list ${no} (${serial}) created from the current packing lines.` });
 });
 
-r.get('/shipments/:id/booking-form.pdf', async (req, res) => {
+// review popup: the form's data as JSON (filled from the order, company, forwarder and packing list)
+r.get('/shipments/:id/booking-form.json', async (req, res) => {
+  const f = await buildBookingForm(req.params.id, req.user);
+  if (!f) return res.status(404).json({ error: 'Shipment not found' });
+  const people = (f.s.forwarders ? (await withPeople([f.s.forwarders]))[0].people : []).filter(p => p.email).map(p => ({ id: p.id, name: p.name, email: p.email, phone: p.phone || '', is_default: !!p.is_default }));
+  res.json({ d: f.d, people });
+});
+// generate from the (possibly corrected) popup values: keeps a copy under the shipment's documents and opens the PDF
+r.post('/shipments/:id/booking-form.pdf', async (req, res) => {
   const f = await buildBookingForm(req.params.id, req.user);
   if (!f) return notFound(res, 'Shipment');
   if (f.s.mode !== 'air' && f.s.mode !== 'express') return back(res, `/admin/logistics/shipments/${f.s.id}`, { err: 'The booking form is for air shipments.' });
+  const pdf = bookingPdf(applyForm(f.d, req.body || {}));
+  await storeGenerated(req, f.s.id, { kind: 'other', title: 'Air booking form', filename: 'booking-form', build: () => pdf, orderId: f.s.order_id }).catch(e => console.error('[booking-form] not stored:', e.message));
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${f.name}"`, 'Cache-Control': 'no-store' });
-  res.send(f.pdf);
+  res.send(pdf);
 });
 
 r.get('/shipments/:id/edit', async (req, res) => {

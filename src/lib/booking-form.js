@@ -42,6 +42,25 @@ export function bookingData({ shipment: sh = {}, order = {}, org = {}, items = [
     date: new Date(today).toISOString().slice(0, 10), ref: s(order.order_no),
   };
 }
+/** Overlay what the person corrected in the review popup onto the loaded data (only fields that were posted). */
+export function applyForm(d, b = {}) {
+  const has = k => Object.prototype.hasOwnProperty.call(b, k);
+  const one = v => s(v), many = v => lines(v);
+  const o = { ...d, forwarder: { ...d.forwarder } };
+  if (has('shipper')) o.shipper = many(b.shipper);
+  if (has('consignee')) o.consignee = many(b.consignee);
+  if (has('notify')) o.notify = many(b.notify);
+  if (has('fw_phone')) o.forwarder.phone = one(b.fw_phone);
+  if (has('fw_email')) o.forwarder.email = one(b.fw_email);
+  for (const [k, f] of [['flight', 'flight'], ['from', 'from'], ['to', 'to'], ['mawb', 'mawb'], ['incoterm', 'incoterm'], ['person', 'person'], ['phone', 'phone'], ['marks', 'marks']]) if (has(k)) o[f] = one(b[k]);
+  if (has('handling')) o.handling = s(b.handling);
+  if (has('freight')) o.prepaid = b.freight !== 'cc';
+  if (has('pieces')) o.pieces = one(b.pieces);
+  if (has('gross')) o.gross = one(b.gross);
+  if (has('volume')) o.volume = one(b.volume);
+  if (has('goods')) o.goods = [].concat(b.goods).map(one).filter(Boolean);
+  return o;
+}
 const shipment_notify = c => (c.length ? ['Same as consignee'] : []);
 
 const INK = [10, 14, 20], MUTED = [70, 78, 90], EDGE = [60, 66, 76], SOFT = [236, 239, 243], BRAND = [18, 94, 82];

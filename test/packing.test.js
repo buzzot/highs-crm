@@ -110,3 +110,12 @@ test('air booking form builds a PDF with prepaid logic', () => {
   const pdf = bookingPdf(d);
   assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
 });
+
+import { applyForm } from '../src/lib/booking-form.js';
+test('booking form popup values override the loaded data', () => {
+  const d = bookingData({ shipment: { incoterm: 'DAP' }, order: { order_no: 'O-1' }, forwarder: { name: 'FW', people: [] } });
+  const o = applyForm(d, { mawb: ' 618-1234 ', freight: 'cc', goods: ['A — 5 pcs', '', 'B'], consignee: 'X\nY' });
+  assert.equal(o.mawb, '618-1234'); assert.equal(o.prepaid, false); assert.deepEqual(o.goods, ['A — 5 pcs', 'B']); assert.deepEqual(o.consignee, ['X', 'Y']);
+  assert.equal(o.ref, 'O-1'); // untouched fields stay
+  assert.equal(bookingPdf(o).subarray(0, 4).toString(), '%PDF');
+});

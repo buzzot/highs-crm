@@ -1,0 +1,68 @@
+<%# Review popup for the air booking form: laid out like the PDF; values are loaded when it opens, edits apply to this PDF only %>
+<dialog id="bk-dlg" class="bkdlg">
+  <form method="post" action="/admin/logistics/shipments/<%= s.id %>/booking-form.pdf" target="_blank" id="bk-form">
+    <div class="bk-hd"><div><h2>Air booking form <span class="bk-ref" id="bk-ref"></span></h2><p class="muted">Check the details, then generate the PDF. Edits here apply to this form only.</p></div><button type="button" class="bk-x" data-close aria-label="Close">×</button></div>
+    <div class="bk-warn" id="bk-warn" hidden></div>
+    <div class="bk-body">
+      <section class="bk-card"><h3>Shipper <em>from Company settings</em></h3><textarea name="shipper" rows="4"></textarea></section>
+      <section class="bk-card"><h3>Forwarder <em id="bk-fw"></em></h3>
+        <div class="bk-g2"><label>Contact person<select id="bk-person"></select></label><label>Phone<input name="fw_phone"></label></div>
+        <label>Email<input name="fw_email" type="email"></label></section>
+      <section class="bk-card"><h3>Consignee <em>from client</em></h3><textarea name="consignee" rows="4"></textarea><label>Also notify party<input name="notify"></label></section>
+      <section class="bk-card"><h3>Flight &amp; routing</h3>
+        <div class="bk-g2"><label>Departure airport<input name="from"></label><label>Destination airport<input name="to"></label></div>
+        <div class="bk-g2"><label data-need>Flight / ETD<input name="flight" placeholder="e.g. LH 8412 · ETD 2026-12-10"></label><label data-need>MAWB No.<input name="mawb" placeholder="000-00000000"></label></div>
+        <div class="bk-g2"><label>Incoterm<input name="incoterm"></label>
+          <div class="bk-seg"><span>Freight</span><label><input type="radio" name="freight" value="pp"> Prepaid PP</label><label><input type="radio" name="freight" value="cc"> Collect CC</label></div></div>
+        <p class="muted small">Prepaid is suggested from the incoterm — change if needed.</p></section>
+      <section class="bk-card bk-span"><h3>Cargo <em>from packing list</em></h3>
+        <table class="bk-tbl"><thead><tr><th>Marks</th><th>Ctns</th><th>Gross kg</th><th>Volume cbm</th><th>Description of goods (1 line each)</th></tr></thead>
+          <tbody id="bk-goods"></tbody></table>
+        <button type="button" class="linkbtn" id="bk-add">+ Add line</button></section>
+      <section class="bk-card"><h3>Handling information</h3><textarea name="handling" rows="2" placeholder="Special handling, temperature, fragile…"></textarea></section>
+      <section class="bk-card"><h3>Signature block</h3><div class="bk-g2"><label>Person in charge<input name="person"></label><label>Phone<input name="phone"></label></div><p class="muted small">Date is today; the signature is left blank for signing.</p></section>
+    </div>
+    <div class="bk-ft"><span class="muted small">PDF · US Letter · 1 page · a copy is saved under the shipment’s documents</span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Generate PDF</button></div>
+  </form>
+</dialog>
+<script>
+(function () {
+  var dlg = document.getElementById('bk-dlg'), form = document.getElementById('bk-form'), body = document.getElementById('bk-goods'), people = [];
+  var f = function (n) { return form.elements[n]; };
+  var esc = function (v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); };
+  function goodsRow(first, v) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = first
+      ? '<td><input name="marks" value="' + esc(v.marks) + '"></td><td><input name="pieces" value="' + esc(v.pieces) + '" inputmode="numeric"></td><td><input name="gross" value="' + esc(v.gross) + '" inputmode="decimal"></td><td><input name="volume" value="' + esc(v.volume) + '" inputmode="decimal"></td><td><input name="goods" value="' + esc(v.line) + '"></td>'
+      : '<td colspan="4"></td><td><input name="goods" value="' + esc(v.line) + '"></td>';
+    body.appendChild(tr); return tr;
+  }
+  function warn() {
+    var miss = []; form.querySelectorAll('[data-need]').forEach(function (l) { var i = l.querySelector('input'), e = !i.value.trim(); l.classList.toggle('miss', e); if (e) miss.push(l.firstChild.textContent.trim()); });
+    var w = document.getElementById('bk-warn'); w.hidden = !miss.length; w.innerHTML = miss.length ? '⚠ Empty: <b>' + miss.join('</b> and <b>') + '</b>. You can generate without them and add them later.' : '';
+  }
+  function fill(d) {
+    f('shipper').value = d.shipper.join('\n'); f('consignee').value = d.consignee.join('\n'); f('notify').value = d.notify.join('\n');
+    f('fw_phone').value = d.forwarder.phone; f('fw_email').value = d.forwarder.email; document.getElementById('bk-fw').textContent = d.forwarder.name || 'no forwarder set';
+    ['from', 'to', 'flight', 'mawb', 'incoterm', 'handling', 'person', 'phone'].forEach(function (k) { f(k).value = d[k] || ''; });
+    form.querySelector('input[name=freight][value=' + (d.prepaid ? 'pp' : 'cc') + ']').checked = true;
+    document.getElementById('bk-ref').textContent = d.ref ? 'Ref ' + d.ref : '';
+    body.innerHTML = ''; var g = d.goods.length ? d.goods : [''];
+    g.forEach(function (line, i) { goodsRow(i === 0, { marks: d.marks, pieces: d.pieces, gross: d.gross, volume: d.volume, line: line }); });
+  }
+  document.getElementById('bk-open').addEventListener('click', function () {
+    var b = this; b.disabled = true;
+    fetch('/admin/logistics/shipments/<%= s.id %>/booking-form.json', { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.d) throw new Error(j.error || 'failed');
+      people = j.people; var sel = document.getElementById('bk-person');
+      sel.innerHTML = people.length ? people.map(function (p, i) { return '<option value="' + i + '">' + esc(p.name) + (p.is_default ? ' (default)' : '') + '</option>'; }).join('') : '<option>—</option>';
+      fill(j.d); warn(); dlg.showModal();
+    }).catch(function () { alert('Could not load the booking form data.'); }).then(function () { b.disabled = false; });
+  });
+  document.getElementById('bk-person').addEventListener('change', function () { var p = people[this.value]; if (p) { f('fw_phone').value = p.phone; f('fw_email').value = p.email; } });
+  document.getElementById('bk-add').addEventListener('click', function () { goodsRow(false, { line: '' }).querySelector('input').focus(); });
+  form.addEventListener('input', warn);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
+  form.addEventListener('submit', function () { setTimeout(function () { dlg.close(); }, 300); });
+})();
+</script>
