@@ -3264,3 +3264,16 @@ button.vis.locked{cursor:not-allowed;opacity:.85}
 .fin-chart.by-staff rect.tot{display:none}
 .fin-chart .legend[hidden]{display:none}
 .fin-chart .legend-staff .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 5px 0 12px}
+
+/* mixed cartons in the packing grid */
+.editgrid tr.grp td:first-child{box-shadow:inset 4px 0 0 #2f8f7a}
+.editgrid tr.grp.gb td:first-child{box-shadow:inset 4px 0 0 #5b8def}
+.editgrid tr.grp{background:#f7fbfa}
+.editgrid tr.grp.gb{background:#f6f8fe}
+.editgrid tr.gstart td{border-bottom-color:transparent}
+.editgrid input.same{background:repeating-linear-gradient(135deg,#f8f9fb,#f8f9fb 6px,#f2f4f7 6px,#f2f4f7 12px);color:#98a2b3;border-color:transparent;pointer-events:none}
+.editgrid .ctncell{white-space:nowrap}
+.editgrid .addto{margin-left:4px;opacity:.55}
+.editgrid tr:hover .addto{opacity:1}
+.ctag{display:inline-block;font-size:11px;background:#e3f3ef;color:#2a7a68;border-radius:10px;padding:1px 8px;margin-left:6px}
+.ctag.b{background:#e6edfc;color:#3d63c4}

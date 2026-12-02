@@ -560,7 +560,7 @@ r.get('/orders/:id', async (req, res) => {
     req.db.from('shipments').select(SHIP).eq('order_id', order.id).order('created_at'),
     req.db.from('documents').select('*').in('entity_type', ['order', 'shipment']).order('created_at', { ascending: false }),
     req.db.from('activity_log').select('*').eq('entity_type', 'order').eq('entity_id', order.id).order('created_at', { ascending: false }),
-    req.db.from('packing_lists').select('*').eq('order_id', order.id).order('carton_no'),
+    req.db.from('packing_lists').select('*').eq('order_id', order.id).order('position').order('carton_no'),
   ]);
   const shipIds = new Set((shipments || []).map(s => s.id));
   const documents = (docs || []).filter(d => (d.entity_type === 'order' && d.entity_id === order.id) || (d.entity_type === 'shipment' && shipIds.has(d.entity_id)));

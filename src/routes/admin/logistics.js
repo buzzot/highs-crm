@@ -212,7 +212,7 @@ r.get('/shipments/new', async (req, res) => {
   const s = { order_id: req.query.order_id, mode: 'sea_lcl', incoterm: 'FOB', status: 'planned', export_official: true };
   if (req.query.order_id) {
     // pre-fill cargo totals from the packing list
-    const { data: pk } = await admin.from('packing_lists').select('*').eq('order_id', req.query.order_id);
+    const { data: pk } = await admin.from('packing_lists').select('*').eq('order_id', req.query.order_id).order('position').order('carton_no');
     if (pk?.length) {
       const c = p => Number(p.cartons || 1); // a line can cover several identical cartons
       s.cartons = pk.reduce((t, p) => t + c(p), 0);

@@ -56,27 +56,48 @@ export function normalizeRow(raw, next = 1) {
   return row;
 }
 
+/** Rows that share a CTN No. with an earlier row are more items in the SAME physical carton ("followers"). */
+export const cartonKey = no => s(no).toLowerCase().replace(/\s+/g, '');
+export function followerFlags(rows) {
+  const seen = new Set();
+  return (rows || []).map(x => { const k = cartonKey(x && x.carton_no); if (!k) return false; if (seen.has(k)) return true; seen.add(k); return false; });
+}
+
 export function normalizeRows(list) {
   let next = 1;
+  const lead = new Map();
   return (list || []).filter(x => x && (s(x.description) || num(x.quantity) || num(x.cartons) || s(x.carton_no) || num(x.gross_weight_kg)))
-    .map(x => { const row = normalizeRow(x, next); next += row.cartons; return row; });
+    .map(x => {
+      const k = cartonKey(x.carton_no), l = k ? lead.get(k) : null;
+      if (l) {
+        // another item in the same carton: the carton count, size and weight belong to the first row only
+        const row = normalizeRow({ ...x, cartons: l.cartons, length_cm: null, width_cm: null, height_cm: null, dims: null, gross_weight_kg: null, total_gross_weight_kg: null, net_weight_kg: null, total_net_weight_kg: null }, next);
+        row.carton_no = l.carton_no;
+        return row;
+      }
+      const row = normalizeRow(x, next); next += row.cartons;
+      if (k) lead.set(k, row);
+      return row;
+    });
 }
 
 export const cartonCbm = row => (row.length_cm && row.width_cm && row.height_cm ? (row.length_cm * row.width_cm * row.height_cm) / 1e6 : null);
 
 export function totals(rows) {
   const t = { lines: rows.length, cartons: 0, pieces: 0, gross: 0, net: 0, cbm: 0, missing: [] };
-  for (const x of rows) {
+  const fol = followerFlags(rows);
+  rows.forEach((x, i) => {
     const c = Number(x.cartons || 1);
-    t.cartons += c;
+    if (!fol[i]) t.cartons += c;      // a carton shared by several items is counted once; its size and weight sit on the first row
     t.pieces += (Number(x.quantity) || 0) * c;
     t.gross += (Number(x.gross_weight_kg) || 0) * c;
     t.net += (Number(x.net_weight_kg) || 0) * c;
     t.cbm += (cartonCbm(x) || Number(x.cbm) || 0) * c;
-  }
+  });
   t.gross = r(t.gross, 2); t.net = r(t.net, 2); t.cbm = r(t.cbm, 3);
-  if (rows.some(x => !x.length_cm || !x.width_cm || !x.height_cm)) t.missing.push('carton size');
-  if (rows.some(x => !x.gross_weight_kg)) t.missing.push('gross weight');
+  const own = rows.filter((x, i) => !fol[i]);
+  if (own.some(x => !x.length_cm || !x.width_cm || !x.height_cm)) t.missing.push('carton size');
+  if (own.some(x => !x.gross_weight_kg)) t.missing.push('gross weight');
   if (rows.some(x => !x.quantity)) t.missing.push('pcs per carton');
   // chargeable weight hints for forwarders
   t.volumetricAir = r(t.cbm * 167, 1);      // kg, IATA 1:6000

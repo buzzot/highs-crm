@@ -35,9 +35,9 @@
   <table class="tbl pltable">
     <thead><tr><th>CTN No.</th><th class="right">Ctns</th><th>Description</th><th>Item / SKU</th><th class="right">Pcs/ctn</th><th class="right">Total pcs</th><th class="right">L × W × H cm</th><th class="right">CBM</th><th class="right">GW/ctn</th><th class="right">Total GW</th><th class="right">Total NW</th></tr></thead>
     <tbody>
-    <% rows.forEach(x => { const c = Number(x.cartons || 1); %>
+    <% const _seen = new Set(); rows.forEach(x => { const c = Number(x.cartons || 1); const _k = String(x.carton_no || '').toLowerCase().replace(/\s+/g, ''); const _f = !!_k && _seen.has(_k); if (_k) _seen.add(_k); %>
       <tr>
-        <td><%= x.carton_no %></td><td class="right num"><%= c %></td>
+        <td><%= x.carton_no %></td><td class="right num"><% if (_f) { %><span class="muted" title="Same carton as the line above">↑</span><% } else { %><%= c %><% } %></td>
         <td><%= x.description || '—' %><% if (x.hs_code) { %><div class="muted small">HS <%= x.hs_code %></div><% } %></td>
         <td><%= x.sku || '' %></td>
         <td class="right num"><%= n0(x.quantity) %></td><td class="right num"><%= x.quantity != null ? n0(x.quantity * c) : '' %></td>

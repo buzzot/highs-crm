@@ -64,3 +64,25 @@ test('text and Excel output round-trip', () => {
   assert.equal(data[head + 2][0], 'TOTAL');
   assert.equal(data[head + 2][6], 40);
 });
+
+test('mixed cartons: rows sharing a CTN No. are one carton, counted once', async () => {
+  const { normalizeRows, totals, followerFlags } = await import('../src/lib/packing.js');
+  const rows = normalizeRows([
+    { carton_no: '1', cartons: 1, description: 'S4M', quantity: 150, length_cm: 31, width_cm: 31, height_cm: 31, gross_weight_kg: 10 },
+    { carton_no: '1', cartons: 1, description: 'S4F', quantity: 150, length_cm: 99, width_cm: 99, height_cm: 99, gross_weight_kg: 77 },
+    { carton_no: '2', cartons: 1, description: 'S5M', quantity: 165, length_cm: 31, width_cm: 31, height_cm: 31, gross_weight_kg: 10 },
+    { carton_no: ' 2 ', description: 'S5F', quantity: 35 },
+  ]);
+  assert.deepEqual(followerFlags(rows), [false, true, false, true]);
+  assert.equal(rows[1].length_cm, null); assert.equal(rows[1].gross_weight_kg, null);
+  const t = totals(rows);
+  assert.equal(t.cartons, 2); assert.equal(t.pieces, 500); assert.equal(t.gross, 20); assert.equal(t.cbm, 0.06);
+  assert.deepEqual(t.missing, []);
+});
+
+test('mixed cartons: a shared range keeps the leader count and does not renumber', async () => {
+  const { normalizeRows, totals } = await import('../src/lib/packing.js');
+  const rows = normalizeRows([{ carton_no: '1-10', description: 'A', quantity: 20 }, { carton_no: '1-10', description: 'B', quantity: 5 }, { description: 'C', quantity: 1 }]);
+  assert.equal(rows[1].cartons, 10); assert.equal(rows[2].carton_no, '11');
+  assert.equal(totals(rows).cartons, 11); assert.equal(totals(rows).pieces, 251);
+});

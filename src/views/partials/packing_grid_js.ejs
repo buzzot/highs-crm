@@ -1,0 +1,55 @@
+<%
+  /* Mixed cartons: rows with the same CTN No. are one physical carton. Size and weight are entered on the first row only. */
+%>
+<script>
+(function () {
+  const form = document.getElementById('reviewForm'), out = document.getElementById('rvTotals'), chips = document.getElementById('cartonChips');
+  if (!form || !out) return;
+  const q = (tr, k) => tr.querySelector(`[name$="[${k}]"]`);
+  const v = (tr, k) => Number(q(tr, k)?.value || 0);
+  const key = tr => String(q(tr, 'carton_no')?.value || '').toLowerCase().replace(/\s+/g, '');
+  const SHARED = ['cartons', 'length_cm', 'width_cm', 'height_cm', 'gross_weight_kg'];
+  let color = 0;
+  const calc = () => {
+    let c = 0, p = 0, g = 0, cbm = 0; const lead = new Map(), count = new Map();
+    const rows = [...form.querySelectorAll('tbody tr')];
+    rows.forEach(tr => { tr.classList.remove('grp', 'gstart', 'gcont', 'gb'); });
+    rows.forEach(tr => {
+      const off = tr.classList.contains('off'), k = key(tr);
+      const l = !off && k ? lead.get(k) : null;
+      if (!off && k && !l) lead.set(k, tr);
+      if (!off && k) count.set(k, (count.get(k) || 0) + 1);
+      tr.dataset.follower = l ? '1' : '';
+      SHARED.forEach(f => { const el = q(tr, f); if (!el) return; el.readOnly = !!l; el.classList.toggle('same', !!l); if (l) { el.removeAttribute('data-miss'); if (f === 'cartons') el.value = q(l, 'cartons').value; else el.value = ''; } });
+      if (off) return;
+      const n = (l ? v(l, 'cartons') : v(tr, 'cartons')) || 1;
+      if (!l) { c += n; g += v(tr, 'gross_weight_kg') * n; cbm += v(tr, 'length_cm') * v(tr, 'width_cm') * v(tr, 'height_cm') / 1e6 * n; }
+      p += v(tr, 'quantity') * n;
+    });
+    let idx = 0; const cls = new Map();
+    lead.forEach((tr, k) => { if (count.get(k) > 1) cls.set(k, idx++ % 2 ? 'gb' : ''); });
+    rows.forEach(tr => {
+      const k = key(tr); if (tr.classList.contains('off') || !cls.has(k)) return;
+      tr.classList.add('grp', tr.dataset.follower ? 'gcont' : 'gstart'); if (cls.get(k)) tr.classList.add('gb');
+    });
+    out.textContent = `${c} cartons · ${p.toLocaleString('en-US')} pcs · ${Math.round(g * 100) / 100} kg · ${Math.round(cbm * 1000) / 1000} cbm`;
+    if (chips) chips.innerHTML = [...lead.entries()].filter(([k]) => count.get(k) > 1).map(([k, tr], i) => `<span class="ctag${i % 2 ? ' b' : ''}">Carton ${q(tr, 'carton_no').value.replace(/[<&]/g, '')}: ${count.get(k)} items</span>`).join('');
+  };
+  form.addEventListener('input', e => { if (e.target.matches('[data-miss]') && e.target.value) e.target.removeAttribute('data-miss'); calc(); });
+  form.addEventListener('change', calc);
+  // "+ item" on a carton: a new line in the same carton, right below it
+  form.addEventListener('click', e => {
+    const b = e.target.closest('[data-addto]'); if (!b) return;
+    const tr = b.closest('tr'), body = tr.parentNode; let after = tr; const k = key(tr);
+    body.querySelectorAll('tr').forEach(r => { if (key(r) === k) after = r; });
+    const nt = tr.cloneNode(true), i = body.children.length;
+    nt.classList.remove('off', 'grp', 'gstart', 'gcont', 'gb');
+    nt.querySelectorAll('input').forEach(el => {
+      el.name = el.name.replace(/rows\[\d+\]/, `rows[${i}]`);
+      if (el.type === 'checkbox') el.checked = true; else if (el.name.endsWith('[keep]')) el.value = 'on'; else if (!el.name.endsWith('[carton_no]')) el.value = '';
+    });
+    after.after(nt); calc(); q(nt, 'description').focus();
+  });
+  calc();
+})();
+</script>
