@@ -91,6 +91,7 @@
       <dt>Weight / volume</dt><dd><%= tt.gross_kg ?? '—' %> kg · <%= tt.cbm ?? '—' %> cbm · <%= tt.cartons ?? '—' %> <%= tt.packages ? 'packages' : 'ctns' %></dd>
       <dt>Amount</dt><dd><strong class="okamount"><%= fmt.money(r.quote_amount, r.quote_currency || 'USD') %></strong></dd>
     </dl>
+    <% if (/air|express/i.test(q.mode || i.mode || '')) { %><label class="check"><input type="checkbox" name="booking_form" value="1" checked> <%= r.channel === 'email' ? 'Attach the booking form (PDF) to the email' : 'Also create the booking form (PDF) on the shipment' %></label><% } %>
     <p class="muted small"><%= r.channel === 'email' ? 'Submit creates the shipment and emails ' + r.sent_to + ' a booking confirmation, asking for the loading port, direct or transshipment, and the latest date to receive the goods.' : 'Submit creates the shipment. This forwarder was contacted by WeChat, so the booking text will be shown on this page to copy.' %></p>
     <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Submit</button></div>
   </form>

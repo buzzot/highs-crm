@@ -128,6 +128,22 @@ r.get('/quotes/:id/rfq/:rid/form.xlsx', async (req, res) => {
   res.send(buf);
 });
 
+// the air booking form for a shipment (shared by the download button and the Book email)
+async function buildBookingForm(shipmentId, user) {
+  const { data: s } = await admin.from('shipments').select('*, forwarders(*), orders(*)').eq('id', shipmentId).maybeSingle();
+  if (!s) return null;
+  const order = s.orders || {};
+  const [company, fw, orgR, itemsR, pack] = await Promise.all([
+    getCompany(admin),
+    s.forwarders ? withPeople([s.forwarders]) : Promise.resolve([{}]),
+    order.org_id ? admin.from('organizations').select('*').eq('id', order.org_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from('order_items').select('*').eq('order_id', s.order_id),
+    packingData(s.order_id).catch(() => ({ rows: [] })),
+  ]);
+  const d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: user || {} });
+  return { s, order, pdf: bookingPdf(d), name: `Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf` };
+}
+
 // book an accepted quote: create the shipment (shipping order) and email the forwarder the booking confirmation
 const shipMode = m => (/fcl/i.test(m || '') ? 'sea_fcl' : /air/i.test(m || '') ? 'air' : /express/i.test(m || '') ? 'express' : /rail/i.test(m || '') ? 'rail' : /truck|auto|road|lorry/i.test(m || '') ? 'truck' : 'sea_lcl');
 const dayOnly = v => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
@@ -172,13 +188,27 @@ r.post('/quotes/:id/rfq/:rid/book', async (req, res) => {
   if (rfq.channel === 'email' && /@/.test(rfq.sent_to || '')) {
     try {
       const m = bookingEmail({ order, info, t, ref: fr?.ref, quoteSummary: rfq.quote_notes, amount: fmt.money(rfq.quote_amount, rfq.quote_currency || 'USD'), etd, eta, forwarderName: rfq.forwarders?.contact_name || rfq.forwarders?.name });
-      await sendEmail({ to: rfq.sent_to, ...m, subject: `${m.subject} ${subjectTag(fr.ref, rfq.token)}`, replyTo: replyAddress(rfq.token, req.user.email) });
+      let attachments;
+      if (req.body.booking_form) { // air: attach the filled booking form (PDF) and keep a copy on the shipment
+        const f = await buildBookingForm(shipmentId, req.user);
+        if (f && (f.s.mode === 'air' || f.s.mode === 'express')) {
+          attachments = [{ filename: f.name, content: f.pdf }];
+          await storeGenerated(req, shipmentId, { kind: 'other', title: 'Air booking form', filename: 'booking-form', build: () => f.pdf, orderId: rfq.order_id }).catch(e => console.error('[booking-form] not stored:', e.message));
+        }
+      }
+      await sendEmail({ to: rfq.sent_to, ...m, subject: `${m.subject} ${subjectTag(fr.ref, rfq.token)}`, replyTo: replyAddress(rfq.token, req.user.email), attachments });
       await admin.from('freight_rfqs').update({ booking_sent_at: new Date().toISOString() }).eq('id', rfq.id);
       sentMsg = ` Booking email sent to ${rfq.sent_to}.`;
     } catch (e) { return res.redirect(`/admin/logistics/shipments/${shipmentId}?err=` + encodeURIComponent(`Shipment created, but the booking email failed: ${e.message}. Press Book again on ${to} to retry.`)); }
   } else {
     await admin.from('freight_rfqs').update({ booking_sent_at: new Date().toISOString() }).eq('id', rfq.id);
     sentMsg = ' No email address — send the booking text by WeChat (it is on the quote request page).';
+    if (req.body.booking_form) {
+      const f = await buildBookingForm(shipmentId, req.user).catch(() => null);
+      if (f && (f.s.mode === 'air' || f.s.mode === 'express')) {
+        await storeGenerated(req, shipmentId, { kind: 'other', title: 'Air booking form', filename: 'booking-form', build: () => f.pdf, orderId: rfq.order_id }).then(() => { sentMsg += ' The booking form (PDF) is saved under the shipment’s documents.'; }).catch(() => {});
+      }
+    }
   }
   res.redirect(`/admin/logistics/shipments/${shipmentId}?msg=` + encodeURIComponent(`Booked — shipment created.${sentMsg}`));
 });
@@ -401,21 +431,11 @@ r.post('/shipments/:id/docs/packing-list', async (req, res) => {
 });
 
 r.get('/shipments/:id/booking-form.pdf', async (req, res) => {
-  const { data: s } = await admin.from('shipments').select('*, forwarders(*), orders(*)').eq('id', req.params.id).maybeSingle();
-  if (!s) return notFound(res, 'Shipment');
-  if (s.mode !== 'air' && s.mode !== 'express') return back(res, `/admin/logistics/shipments/${s.id}`, { err: 'The booking form is for air shipments.' });
-  const order = s.orders || {};
-  const [company, fw, orgR, itemsR, pack] = await Promise.all([
-    getCompany(admin),
-    s.forwarders ? withPeople([s.forwarders]) : Promise.resolve([{}]),
-    order.org_id ? admin.from('organizations').select('*').eq('id', order.org_id).maybeSingle() : Promise.resolve({ data: null }),
-    admin.from('order_items').select('*').eq('order_id', s.order_id),
-    packingData(s.order_id).catch(() => ({ rows: [] })),
-  ]);
-  const d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: req.user || {} });
-  const pdf = bookingPdf(d);
-  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf"`, 'Cache-Control': 'no-store' });
-  res.send(pdf);
+  const f = await buildBookingForm(req.params.id, req.user);
+  if (!f) return notFound(res, 'Shipment');
+  if (f.s.mode !== 'air' && f.s.mode !== 'express') return back(res, `/admin/logistics/shipments/${f.s.id}`, { err: 'The booking form is for air shipments.' });
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${f.name}"`, 'Cache-Control': 'no-store' });
+  res.send(f.pdf);
 });
 
 r.get('/shipments/:id/edit', async (req, res) => {
