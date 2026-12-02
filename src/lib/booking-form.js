@@ -1,6 +1,7 @@
 // Air cargo booking note (shipper's letter of instruction to the forwarder) as a US Letter PDF, filled from a shipment.
 // No database here: bookingData() shapes the loaded records, bookingPdf() writes the file.
-import { Pdf, LETTER, wrap } from './pdf-write.js';
+import { Pdf, LETTER, wrap, textWidth } from './pdf-write.js';
+import { totals as packTotals } from './packing.js';
 
 const s = v => (v == null ? '' : String(v).trim());
 const lines = v => s(v).split('\n').map(x => x.trim()).filter(Boolean);
@@ -15,10 +16,15 @@ export function bookingData({ shipment: sh = {}, order = {}, org = {}, items = [
   const person = people.find(p => p.is_default) || people[0] || null;
   const consignee = [s(org.name || order.client_name), ...lines(org.address), s([org.postal_code, org.city].filter(Boolean).join(' ')), s(org.country), s(org.delivery_address) ? `Deliver to: ${lines(org.delivery_address).join(', ')}` : '', [org.phone, org.email].filter(Boolean).join(' · ')].filter(Boolean);
   const shipper = [s(company.name), ...lines(company.address), [company.phone, company.email].filter(Boolean).join(' · ')].filter(Boolean);
-  const goods = (packing.length ? packing : items).map(x => {
-    const d = s(x.description || x.name); const q = x.quantity != null ? Number(x.quantity) * (packing.length ? Number(x.cartons || 1) : 1) : null;
-    return d ? `${d}${q ? ` — ${q.toLocaleString('en-US')} pcs` : ''}` : '';
-  }).filter(Boolean);
+  // goods: one line per distinct item ("Name — 1,200 pcs"); quantities of the same item on several packing lines are added up
+  const byName = new Map();
+  for (const x of (packing.length ? packing : items)) {
+    const d = s(x.description || x.name); if (!d) continue;
+    const q = x.quantity != null ? Number(x.quantity) * (packing.length ? Number(x.cartons || 1) : 1) : 0;
+    byName.set(d, (byName.get(d) || 0) + (Number.isFinite(q) ? q : 0));
+  }
+  const goods = [...byName].map(([d, q]) => (q ? `${d} — ${q.toLocaleString('en-US')} pcs` : d));
+  const pt = packing.length ? packTotals(packing) : null; // carton count, weight and volume from the packing list when there is one
   const info = (order.packing_info || {});
   return {
     forwarder: { name: s(forwarder.name), address: s(forwarder.office_address || forwarder.warehouse_address), phone: s(person?.phone), email: s(person?.email || forwarder.email) },
@@ -30,7 +36,7 @@ export function bookingData({ shipment: sh = {}, order = {}, org = {}, items = [
     prepaid: isPrepaid(sh.incoterm), incoterm: s(sh.incoterm),
     handling: [s(sh.notes), s(info.remarks)].filter(Boolean).join('\n'),
     marks: s(info.marks) || s(order.order_no),
-    pieces: sh.cartons ?? '', gross: sh.gross_weight_kg ?? '', volume: sh.volume_cbm ?? '',
+    pieces: pt?.cartons || sh.cartons || '', pcs: pt?.pieces || '', gross: pt?.gross || sh.gross_weight_kg || '', volume: pt?.cbm || sh.volume_cbm || '',
     goods,
     person: s(user.full_name), phone: s(user.phone || company.phone),
     date: new Date(today).toISOString().slice(0, 10), ref: s(order.order_no),
@@ -65,8 +71,12 @@ export function bookingPdf(d) {
     const [a, b = a] = range.split(':'); const c1 = a.charCodeAt(0) - 65, r1 = Number(a.slice(1)), c2 = b.charCodeAt(0) - 65, r2 = Number(b.slice(1));
     return { x: colX[c1], y: rowY[r1], w: colX[c2 + 1] - colX[c1], h: rowY[r2 + 1] - rowY[r1] };
   };
-  const flow = (arr, x, y, w, maxY, { size = 9.5, bold = false, color = INK, lead = 1.32, align = 'left' } = {}) => {
-    const out = arr.flatMap(t => wrap(String(t), w, size, bold));
+  const flow = (arr, x, y, w, maxY, { size = 9.5, bold = false, color = INK, lead = 1.32, align = 'left', oneLine = false } = {}) => {
+    const cut = (str) => { // too long for one line: shorten the name, keep the quantity after " — "
+      const i = String(str).lastIndexOf(' — '), tail = i > 0 ? String(str).slice(i) : ''; let s2 = i > 0 ? String(str).slice(0, i) : String(str);
+      if (textWidth(s2 + tail, size, bold) <= w) return s2 + tail;
+      while (s2.length > 1 && textWidth(s2 + '…' + tail, size, bold) > w) s2 = s2.slice(0, -1); return s2.trimEnd() + '…' + tail; };
+    const out = oneLine ? arr.map(cut) : arr.flatMap(t => wrap(String(t), w, size, bold));
     for (let i = 0; i < out.length; i++) {
       if (y + size * 0.85 > maxY) { if (i > 0) pdf.text('…', x, y - size * lead, { size, color: MUTED }); break; }
       pdf.text(out[i], align === 'center' ? x + w / 2 : x, y, { size, bold, color, align }); y += size * lead;
@@ -111,9 +121,9 @@ export function bookingPdf(d) {
   // cargo table
   label('A27:B27', 'Marks and numbers', SOFT); label('C27:C27', 'Pieces', SOFT); label('D27:E27', 'Gross weight', SOFT); label('F27:H27', 'Description of goods', SOFT);
   value('A28:B32', d.marks ? d.marks.split('\n') : []);
-  value('C28:C32', [d.pieces === '' ? '' : String(d.pieces)], { size: 12, bold: true, align: 'center' });
+  value('C28:C32', [d.pieces === '' ? '' : String(d.pieces), d.pieces === '' ? '' : 'ctns'], { size: 11, bold: true, align: 'center' });
   value('D28:E32', [d.gross === '' ? '' : `${num(d.gross)} kg`, d.volume === '' ? '' : `${num(d.volume, 3)} cbm`], { size: 11, bold: true, align: 'center' });
-  value('F28:H35', d.goods);
+  value('F28:H35', d.goods, { size: 9, oneLine: true });
   value('A33:E35', ['']);
   // terms and signature
   value('A36:E44', TERMS_LIST, { size: 6.8, color: [40, 46, 56], lead: 1.3 });
