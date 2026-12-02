@@ -8,7 +8,7 @@
       <h2>Company</h2>
       <dl class="fw-kv">
         <dt>Modes</dt><dd><% if ((f.modes || []).length) { %><% f.modes.forEach(m => { %><span class="tag"><%= fmt.status(m) %></span> <% }) %><% } else { %><span class="muted">—</span><% } %></dd>
-        <% [['Warehouse address', f.warehouse_address], ['Receiving hours', f.receiving_hours], ['Office address', f.office_address], ['Website', f.website], ['Routes / services', f.routes], ['Notes', f.notes]].forEach(([k, v]) => { %>
+        <% [['Warehouse address', f.warehouse_address], ['Office address', f.office_address], ['Website', f.website], ['Notes', f.notes]].forEach(([k, v]) => { %>
         <dt><%= k %></dt><dd><% if (v && k === 'Website') { %><a href="<%= /^https?:/i.test(v) ? v : 'https://' + v %>" target="_blank" rel="noopener"><%= v %></a><% } else { %><%= v || '—' %><% } %></dd>
         <% }) %>
       </dl>

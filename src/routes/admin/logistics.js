@@ -15,6 +15,7 @@ import multer from '../../lib/multer-utf8.js';
 import { uploadDocument, deleteDocument } from '../../lib/storage.js';
 import { getCompany, ciPdf, ciNo, packingListPdf } from '../../lib/purchase.js';
 import { packingData } from '../../lib/packing-store.js';
+import { bookingData, bookingPdf } from '../../lib/booking-form.js';
 import { draftRfqWorkbook, pkgSummary, qtySummary } from '../../lib/rfq-packing.js';
 import { rfqWorkbook } from '../../lib/quote-form.js';
 import { totals as packTotals } from '../../lib/packing.js';
@@ -397,6 +398,24 @@ r.post('/shipments/:id/docs/packing-list', async (req, res) => {
     var serial = await storeGenerated(req, s.id, { kind: 'packing_list', title: `Packing list ${no}`, filename: `packing-list-${no}`, build: () => packingListPdf({ company, order, info, rows, t, no }), orderId: s.order_id });
   } catch (e) { return back(res, to, { err: `Could not create the packing list: ${e.message}` }); }
   back(res, to, { msg: `Packing list ${no} (${serial}) created from the current packing lines.` });
+});
+
+r.get('/shipments/:id/booking-form.pdf', async (req, res) => {
+  const { data: s } = await admin.from('shipments').select('*, forwarders(*), orders(*)').eq('id', req.params.id).maybeSingle();
+  if (!s) return notFound(res, 'Shipment');
+  if (s.mode !== 'air' && s.mode !== 'express') return back(res, `/admin/logistics/shipments/${s.id}`, { err: 'The booking form is for air shipments.' });
+  const order = s.orders || {};
+  const [company, fw, orgR, itemsR, pack] = await Promise.all([
+    getCompany(admin),
+    s.forwarders ? withPeople([s.forwarders]) : Promise.resolve([{}]),
+    order.org_id ? admin.from('organizations').select('*').eq('id', order.org_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from('order_items').select('*').eq('order_id', s.order_id),
+    packingData(s.order_id).catch(() => ({ rows: [] })),
+  ]);
+  const d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: req.user || {} });
+  const pdf = bookingPdf(d);
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf"`, 'Cache-Control': 'no-store' });
+  res.send(pdf);
 });
 
 r.get('/shipments/:id/edit', async (req, res) => {

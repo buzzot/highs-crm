@@ -15,7 +15,7 @@ export function personBody(b) {
 
 /** Company fields of a forwarder. */
 export function companyBody(b, modes) {
-  const v = { name: s(b.name, 160), warehouse_address: s(b.warehouse_address, 600), receiving_hours: s(b.receiving_hours, 200), office_address: s(b.office_address, 400), website: s(b.website, 200), routes: s(b.routes, 600), notes: s(b.notes, 2000) };
+  const v = { name: s(b.name, 160), warehouse_address: s(b.warehouse_address, 600), office_address: s(b.office_address, 400), website: s(b.website, 200), notes: s(b.notes, 2000) };
   const out = {}; for (const k of Object.keys(v)) out[k] = v[k] || null;
   out.name = v.name;
   out.modes = [].concat(b.modes || []).filter(m => modes.includes(m));

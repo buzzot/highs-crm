@@ -13,6 +13,7 @@ let fontCache = null;
 const fontData = () => fontCache ||= { regular: readFileSync(FONT_FILES.regular), bold: readFileSync(FONT_FILES.bold) };
 
 export const A4 = { w: 595.28, h: 841.89 };
+export const LETTER = { w: 612, h: 792 };
 
 const CP1252 = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, 'ˆ': 0x88, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
   '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
@@ -77,7 +78,7 @@ const hexGids = (str, bold) => toGids(str, bold).map(g => g.toString(16).padStar
 const esc = bytes => Buffer.from(bytes).toString('latin1').replace(/([\\()])/g, '\\$1');
 
 export class Pdf {
-  constructor({ landscape = false } = {}) { this.w = landscape ? A4.h : A4.w; this.h = landscape ? A4.w : A4.h; this.pages = []; this.images = []; this.addPage(); }
+  constructor({ landscape = false, size = A4 } = {}) { this.w = landscape ? size.h : size.w; this.h = landscape ? size.w : size.h; this.pages = []; this.images = []; this.addPage(); }
   addPage() { this.pages.push([]); return this.pages.length; }
   get cur() { return this.pages[this.pages.length - 1]; }
   /** One line of text; x is left (or right edge with align:'right', centre with 'center'). */

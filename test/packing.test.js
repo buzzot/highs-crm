@@ -102,3 +102,11 @@ test('forwarder emails: default person, chosen people, no duplicate addresses', 
   const c = companyBody({ name: 'X', modes: ['air', 'bogus'], warehouse_address: ' ' }, ['air', 'rail']);
   assert.deepEqual(c.values.modes, ['air']); assert.equal(c.values.warehouse_address, null);
 });
+
+import { bookingData, bookingPdf } from '../src/lib/booking-form.js';
+test('air booking form builds a PDF with prepaid logic', () => {
+  const d = bookingData({ shipment: { incoterm: 'DAP', destination_port: 'RIX', cartons: 5, gross_weight_kg: 100, volume_cbm: 0.5 }, order: { order_no: 'O-1' }, org: { name: 'Client' }, company: { name: 'Lumi Trade' }, forwarder: { name: 'FW', people: [] }, user: { full_name: 'M' } });
+  assert.equal(d.prepaid, true);
+  const pdf = bookingPdf(d);
+  assert.equal(pdf.subarray(0, 4).toString(), '%PDF');
+});
