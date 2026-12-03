@@ -140,7 +140,10 @@ async function buildBookingForm(shipmentId, user) {
     admin.from('order_items').select('*').eq('order_id', s.order_id),
     packingData(s.order_id).catch(() => ({ rows: [] })),
   ]);
-  const d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: user || {} });
+  let d = bookingData({ shipment: s, order, org: orgR.data || {}, items: itemsR.data || [], packing: pack.rows || [], forwarder: fw[0] || {}, company, user: user || {} });
+  // same client as before: start from the shipper / consignee / notify text used on its last booking form
+  const { data: mem, error: memErr } = order.org_id ? await admin.from('booking_form_defaults').select('shipper, consignee, notify').eq('org_id', order.org_id).maybeSingle() : { data: null };
+  if (mem && !memErr) d = { ...applyForm(d, { shipper: mem.shipper ?? '', consignee: mem.consignee ?? '', notify: mem.notify ?? '' }), remembered: true };
   return { s, order, d, pdf: bookingPdf(d), name: `Booking-form-${String(order.order_no || s.id).replace(/[^\w.-]+/g, '_')}.pdf` };
 }
 
@@ -443,6 +446,10 @@ r.post('/shipments/:id/booking-form.pdf', async (req, res) => {
   if (!f) return notFound(res, 'Shipment');
   if (f.s.mode !== 'air' && f.s.mode !== 'express') return back(res, `/admin/logistics/shipments/${f.s.id}`, { err: 'The booking form is for air shipments.' });
   const pdf = bookingPdf(applyForm(f.d, req.body || {}));
+  if (f.order.org_id) { // remember the addresses for this client's next booking (silently skipped until migration 0048 is run)
+    const b = req.body || {};
+    await admin.from('booking_form_defaults').upsert({ org_id: f.order.org_id, shipper: String(b.shipper || '').slice(0, 2000), consignee: String(b.consignee || '').slice(0, 2000), notify: String(b.notify || '').slice(0, 1000), updated_at: new Date().toISOString() }).then(r => r.error && console.error('[booking-form] defaults not saved:', r.error.message));
+  }
   await storeGenerated(req, f.s.id, { kind: 'other', title: 'Air booking form', filename: 'booking-form', build: () => pdf, orderId: f.s.order_id }).catch(e => console.error('[booking-form] not stored:', e.message));
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${f.name}"`, 'Cache-Control': 'no-store' });
   res.send(pdf);

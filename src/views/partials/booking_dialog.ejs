@@ -4,11 +4,11 @@
     <div class="bk-hd"><div><h2>Air booking form <span class="bk-ref" id="bk-ref"></span></h2><p class="muted">Check the details, then generate the PDF. Edits here apply to this form only.</p></div><button type="button" class="bk-x" data-close aria-label="Close">×</button></div>
     <div class="bk-warn" id="bk-warn" hidden></div>
     <div class="bk-body">
-      <section class="bk-card"><h3>Shipper <em>from Company settings</em></h3><textarea name="shipper" rows="4"></textarea></section>
+      <section class="bk-card"><h3>Shipper <em id="bk-src-s">from Company settings</em></h3><textarea name="shipper" rows="4"></textarea></section>
       <section class="bk-card"><h3>Forwarder <em id="bk-fw"></em></h3>
         <div class="bk-g2"><label>Contact person<select id="bk-person"></select></label><label>Phone<input name="fw_phone"></label></div>
         <label>Email<input name="fw_email" type="email"></label></section>
-      <section class="bk-card"><h3>Consignee <em>from client</em></h3><textarea name="consignee" rows="4"></textarea><label>Also notify party<input name="notify"></label></section>
+      <section class="bk-card"><h3>Consignee <em id="bk-src-c">from client</em></h3><textarea name="consignee" rows="4"></textarea><label>Also notify party<input name="notify"></label></section>
       <section class="bk-card"><h3>Flight &amp; routing</h3>
         <div class="bk-g2"><label>Departure airport<input name="from"></label><label>Destination airport<input name="to"></label></div>
         <div class="bk-g2"><label data-need>Flight / ETD<input name="flight" placeholder="e.g. LH 8412 · ETD 2026-12-10"></label><label data-need>MAWB No.<input name="mawb" placeholder="000-00000000"></label></div>
@@ -22,7 +22,7 @@
       <section class="bk-card"><h3>Handling information</h3><textarea name="handling" rows="2" placeholder="Special handling, temperature, fragile…"></textarea></section>
       <section class="bk-card"><h3>Signature block</h3><div class="bk-g2"><label>Person in charge<input name="person"></label><label>Phone<input name="phone"></label></div><p class="muted small">Date is today; the signature is left blank for signing.</p></section>
     </div>
-    <div class="bk-ft"><span class="muted small">PDF · US Letter · 1 page · a copy is saved under the shipment’s documents</span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Generate PDF</button></div>
+    <div class="bk-ft"><span class="muted small">PDF · US Letter · 1 page · a copy is saved under the shipment’s documents; shipper and consignee are remembered for this client</span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Generate PDF</button></div>
   </form>
 </dialog>
 <script>
@@ -42,6 +42,8 @@
     var w = document.getElementById('bk-warn'); w.hidden = !miss.length; w.innerHTML = miss.length ? '⚠ Empty: <b>' + miss.join('</b> and <b>') + '</b>. You can generate without them and add them later.' : '';
   }
   function fill(d) {
+    var rem = d.remembered ? 'as on the last booking for this client' : null;
+    document.getElementById('bk-src-s').textContent = rem || 'from Company settings'; document.getElementById('bk-src-c').textContent = rem || 'from client';
     f('shipper').value = d.shipper.join('\n'); f('consignee').value = d.consignee.join('\n'); f('notify').value = d.notify.join('\n');
     f('fw_phone').value = d.forwarder.phone; f('fw_email').value = d.forwarder.email; document.getElementById('bk-fw').textContent = d.forwarder.name || 'no forwarder set';
     ['from', 'to', 'flight', 'mawb', 'incoterm', 'handling', 'person', 'phone'].forEach(function (k) { f(k).value = d[k] || ''; });

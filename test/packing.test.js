@@ -119,3 +119,9 @@ test('booking form popup values override the loaded data', () => {
   assert.equal(o.ref, 'O-1'); // untouched fields stay
   assert.equal(bookingPdf(o).subarray(0, 4).toString(), '%PDF');
 });
+
+test('remembered addresses replace the defaults but keep the rest', () => {
+  const d = bookingData({ shipment: { incoterm: 'DAP' }, order: { order_no: 'O-9' }, org: { name: 'Org' }, company: { name: 'Lumi' }, forwarder: { name: 'FW', people: [] } });
+  const o = applyForm(d, { shipper: 'My Co\nShenzhen', consignee: 'IE Ivanov\nKazan', notify: 'Same as consignee' });
+  assert.deepEqual(o.shipper, ['My Co', 'Shenzhen']); assert.deepEqual(o.consignee, ['IE Ivanov', 'Kazan']); assert.equal(o.ref, 'O-9');
+});
