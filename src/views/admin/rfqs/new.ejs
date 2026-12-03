@@ -2,12 +2,13 @@
 <div class="pagehead"><div><a class="back" href="<%= request ? '/admin/sourcing/' + request.id : '/admin/rfqs' %>">← <%= request ? request.ref : 'RFQs' %></a><h1>New RFQ</h1>
   <p class="muted">Ask several suppliers for a price on the same products. Their answers come back into one RFQ, side by side.</p></div></div>
 <% if (error) { %><div class="alert err"><%= error %></div><% } %>
-<form method="post" action="/admin/rfqs/new" class="stack" enctype="multipart/form-data">
+<form method="post" action="/admin/rfqs/new" class="stack" enctype="multipart/form-data" id="rfqForm" novalidate>
+  <div class="alert err" id="rfqErr" role="alert" hidden></div>
   <% if (request) { %><input type="hidden" name="request_id" value="<%= request.id %>"><% } %>
   <div class="card">
     <h2>RFQ</h2>
     <div class="grid2">
-      <label>Title<input name="title" required maxlength="200" value="<%= request ? request.title : '' %>" placeholder="e.g. LED desk lamp 10W"></label>
+      <label>Title<input name="title" maxlength="200" value="<%= request ? request.title : '' %>" placeholder="e.g. LED desk lamp 10W"></label>
       <div class="row">
         <label>Answer by<input type="date" name="deadline"></label>
         <label>Prices in<select name="currency"><% currencies.forEach(c => { %><option <%= c === (request && request.target_currency || 'USD') ? 'selected' : '' %>><%= c %></option><% }) %></select></label>

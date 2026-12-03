@@ -18,6 +18,24 @@
     if (!e.target.hasAttribute('data-rm')) return;
     if (body.rows.length > 1) { e.target.closest('tr').remove(); renumber(); }
   });
+  // check the form here instead of after a round trip: the page stays as it is, so nothing typed is lost
+  var sendList = document.getElementById('sendList'), form = document.getElementById('rfqForm'), errBox = document.getElementById('rfqErr');
+  if (form && errBox) {
+    var fix = function (e) { e.classList.remove('bad'); }, mark = function (e) { if (e) { e.classList.add('bad'); e.addEventListener('input', function () { fix(e); }, { once: true }); } };
+    form.addEventListener('submit', function (ev) {
+      form.querySelectorAll('.bad').forEach(fix);
+      var problems = [], first = null, title = form.elements.title;
+      if (!title.value.trim()) { problems.push('Give the RFQ a title.'); mark(title); first = first || title; }
+      var named = Array.prototype.filter.call(body.rows, function (tr) { var d = tr.querySelector('[name$="[description]"]'); return d && d.value.trim(); });
+      if (!named.length) { problems.push('Add at least one product.'); var d0 = body.rows[0].querySelector('[name$="[description]"]'); mark(d0); first = first || d0; }
+      if (!sendList || !sendList.querySelector('.sendrow')) { problems.push('Choose at least one supplier.'); first = first || document.getElementById('supAdd'); }
+      if (!problems.length) { errBox.hidden = true; return; }
+      ev.preventDefault();
+      errBox.innerHTML = ''; problems.forEach(function (m) { var d = document.createElement('div'); d.textContent = m; errBox.appendChild(d); });
+      errBox.hidden = false;
+      if (first) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); if (first.focus && first.id !== 'supAdd') first.focus({ preventScroll: true }); }
+    });
+  }
   // suppliers: choose several in one window → each moves into "Send to" with its email and contact person
   var addBtn = document.getElementById('supAdd'), dataEl = document.getElementById('supData'), sendList = document.getElementById('sendList'), empty = document.getElementById('sendEmpty'), count = document.getElementById('supCount');
   if (!addBtn || !dataEl || !sendList) return;

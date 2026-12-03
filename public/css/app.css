@@ -3347,3 +3347,5 @@ dialog.bkdlg form { display: flex; flex-direction: column; max-height: calc(100v
 .bk-ft { padding: 14px 24px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
 .bk-ft > span { margin-right: auto; }
 @media (max-width: 760px) { .bk-body { grid-template-columns: 1fr; } .bk-g2 { grid-template-columns: 1fr; } }
+.stack input.bad, .stack textarea.bad, .stack select.bad { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-soft); }
+#rfqErr div + div { margin-top: 2px; }
