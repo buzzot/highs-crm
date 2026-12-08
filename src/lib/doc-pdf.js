@@ -142,17 +142,25 @@ export function renderPackingList(d) {
 
   pdf.text(d.seller?.name || 'Lumi Trade', PM, y, { size: 15, bold: true, color: BRAND });
   pdf.text('PACKING LIST', PM, y + 26, { size: 20, bold: true });
-  // header block: order, date, shipper, ship to, shipping way
-  const meta = [['Order', d.orderNo], ['Date', d.date], ['Shipper', d.shipper], ['Ship to', d.shipTo], ['Shipping way', info.mode]];
+  // right: order, date, ship to, shipping way
+  const meta = [['Order', d.orderNo], ['Date', d.date], ['Ship to', d.shipTo], ['Shipping way', info.mode]];
   const KX = PM + PW - 300, VX = PM + PW - 205;
   let my = y;
   for (const [k, v] of meta) {
     const vals = (Array.isArray(v) ? v : [v]).filter(Boolean).flatMap(x => wrap(String(x), 205, 9, false));
     if (!vals.length) continue;
     pdf.text(k, KX, my, { size: 9, color: MUTED });
-    vals.forEach((l, i) => pdf.text(l, VX, my + i * 12, { size: 9, bold: i === 0 && (k === 'Shipper' || k === 'Ship to') }));
+    vals.forEach((l, i) => pdf.text(l, VX, my + i * 12, { size: 9, bold: i === 0 && k === 'Ship to' }));
     my += vals.length * 12 + 2;
   }
+  // left, under the title: shipper
+  let ly = y + 56;
+  const sh = (d.shipper || []).filter(Boolean).flatMap((x, i) => wrap(String(x), 330, 9, i === 0));
+  if (sh.length) {
+    pdf.text('Shipper', PM, ly, { size: 8, bold: true, color: MUTED }); ly += 12;
+    sh.forEach((l, i) => { pdf.text(l, PM, ly, { size: 9, bold: i === 0 }); ly += 12; });
+  }
+  my = Math.max(my, ly - 2);
   y = Math.max(y + 56, my) + 8;
   pdf.line(PM, y, PM + PW, y, { width: 1.2, color: BRAND }); y += 14;
 

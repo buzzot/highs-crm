@@ -18,11 +18,11 @@
 
 <div class="pldoc card">
   <div class="plhead">
-    <div><div class="plbrand">Lumi<span>Trade</span></div><div class="pltitle">PACKING LIST</div></div>
+    <div><div class="plbrand">Lumi<span>Trade</span></div><div class="pltitle">PACKING LIST</div>
+      <% if ((typeof shipper !== 'undefined' ? shipper : []).length) { %><div class="plshipper"><span class="plslabel">Shipper</span><strong><%= shipper[0] %></strong><% shipper.slice(1).forEach(l => { %><br><%= l %><% }) %></div><% } %></div>
     <dl class="plmeta">
       <dt>Order</dt><dd><%= order.order_no %></dd>
       <dt>Date</dt><dd><%= fmt.date(new Date()) %></dd>
-      <% if ((typeof shipper !== 'undefined' ? shipper : []).length) { %><dt>Shipper</dt><dd class="plparty"><strong><%= shipper[0] %></strong><% shipper.slice(1).forEach(l => { %><br><%= l %><% }) %></dd><% } %>
       <% if ((typeof shipTo !== 'undefined' ? shipTo : []).length) { %><dt>Ship to</dt><dd class="plparty"><strong><%= shipTo[0] %></strong><% shipTo.slice(1).forEach(l => { %><br><%= l %><% }) %></dd><% } %>
       <% if (info.mode) { %><dt>Shipping way</dt><dd><%= info.mode %></dd><% } %>
     </dl>

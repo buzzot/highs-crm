@@ -3386,3 +3386,6 @@ dialog.bkdlg form { display: flex; flex-direction: column; max-height: calc(100v
 }
 .plmeta dd.plparty { max-width: 300px; line-height: 1.4; }
 .plmeta dd.plparty strong { font-weight: 700; }
+.plshipper { margin-top: 14px; font-size: 13px; line-height: 1.4; max-width: 340px; }
+.plshipper .plslabel { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+@media print { .plshipper { font-size: 12px; color: #111827; } .plshipper .plslabel { color: #374151; } }
