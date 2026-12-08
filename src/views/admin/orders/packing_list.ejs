@@ -33,18 +33,22 @@
     <p class="muted">No packing lines yet — <a href="/admin/orders/<%= order.id %>#packing">upload the supplier's packing list</a>.</p>
   <% } else { %>
   <table class="tbl pltable">
-    <thead><tr><th>CTN No.</th><th class="right">Ctns</th><th>Description</th><th>Item / SKU</th><th class="right">Pcs/ctn</th><th class="right">Total pcs</th><th class="right">L × W × H cm</th><th class="right">CBM</th><th class="right">GW/ctn</th><th class="right">Total GW</th><th class="right">Total NW</th></tr></thead>
+    <thead><tr><th>CTN No.</th><th class="right">Ctns</th><th>Item / SKU</th><th>Description</th><th class="right">Pcs/ctn</th><th class="right">Total pcs</th><th>L × W × H cm</th><th class="right">CBM</th><th class="right">GW/ctn</th><th class="right">Total GW</th><th class="right">Total NW</th></tr></thead>
     <tbody>
-    <% const _seen = new Set(); rows.forEach(x => { const c = Number(x.cartons || 1); const _k = String(x.carton_no || '').toLowerCase().replace(/\s+/g, ''); const _f = !!_k && _seen.has(_k); if (_k) _seen.add(_k); %>
-      <tr>
-        <td><%= x.carton_no %></td><td class="right num"><% if (_f) { %><span class="muted" title="Same carton as the line above">↑</span><% } else { %><%= c %><% } %></td>
-        <td><%= x.description || '—' %><% if (x.hs_code) { %><div class="muted small">HS <%= x.hs_code %></div><% } %></td>
-        <td><%= x.sku || '' %></td>
+    <%
+      // a carton holding several items is one block: its carton no., count, size, volume and weights are merged cells, centred on the block
+      const _kk = x => String(x.carton_no || '').toLowerCase().replace(/\s+/g, ''); const _span = {}; let _ld = -1;
+      rows.forEach((x, i) => { if (i > 0 && _kk(x) && _ld >= 0 && _kk(rows[_ld]) === _kk(x)) _span[_ld]++; else { _ld = i; _span[i] = 1; } });
+      rows.forEach((x, i) => { const c = Number(x.cartons || 1), lead = _span[i] != null, rs = lead && _span[i] > 1 ? ' rowspan="' + _span[i] + '"' : ''; %>
+      <tr<%- lead ? ' class="pl-first"' : '' %>>
+        <% if (lead) { %><td class="mg"<%- rs %>><%= x.carton_no %></td><td class="right num mg"<%- rs %>><%= c %></td><% } %>
+        <td class="plsku"><%= x.sku || '' %></td>
+        <td class="pldesc"><%= x.description || '—' %><% if (x.hs_code) { %><div class="muted small">HS <%= x.hs_code %></div><% } %></td>
         <td class="right num"><%= n0(x.quantity) %></td><td class="right num"><%= x.quantity != null ? n0(x.quantity * c) : '' %></td>
-        <td class="right num"><%= dims(x) %></td><td class="right num"><%= x.cbm ? (Number(x.cbm) * c).toFixed(3) : '' %></td>
-        <td class="right num"><%= x.gross_weight_kg != null ? Number(x.gross_weight_kg) : '' %></td>
-        <td class="right num"><%= x.gross_weight_kg != null ? n0(Math.round(x.gross_weight_kg * c * 100) / 100) : '' %></td>
-        <td class="right num"><%= x.net_weight_kg != null ? n0(Math.round(x.net_weight_kg * c * 100) / 100) : '' %></td>
+        <% if (lead) { %><td class="num mg pldim"<%- rs %>><%= dims(x) %></td><td class="right num mg"<%- rs %>><%= x.cbm ? (Number(x.cbm) * c).toFixed(3) : '' %></td>
+        <td class="right num mg"<%- rs %>><%= x.gross_weight_kg != null ? Number(x.gross_weight_kg) : '' %></td>
+        <td class="right num mg"<%- rs %>><%= x.gross_weight_kg != null ? n0(Math.round(x.gross_weight_kg * c * 100) / 100) : '' %></td>
+        <td class="right num mg"<%- rs %>><%= x.net_weight_kg != null ? n0(Math.round(x.net_weight_kg * c * 100) / 100) : '' %></td><% } %>
       </tr>
     <% }) %>
     </tbody>

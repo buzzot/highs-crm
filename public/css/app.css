@@ -3367,3 +3367,18 @@ dialog.bkdlg form { display: flex; flex-direction: column; max-height: calc(100v
 .pk-desc { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 .pk-sku[title] { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { .tbl.pktbl { table-layout: auto; } .tbl.pktbl .c-dim { padding-left: 16px; } }
+
+/* packing list sheet: vertical column dividers, SKU in bold, merged cells (mixed cartons) centred */
+.pltable th, .pltable td { border-left: 1px solid var(--line-2); padding-left: 10px; padding-right: 10px; }
+.pltable th:first-child, .pltable td:first-child { border-left: 0; }
+.pltable td.mg { vertical-align: middle; }
+.pltable .plsku { font-weight: 700; color: var(--ink); white-space: nowrap; }
+.pltable .pldim { white-space: nowrap; }
+@media print {
+  .pltable th, .pltable td { border-left: 1px solid #c3c8d0 !important; padding-left: 7px !important; padding-right: 7px !important; }
+  .pltable th:first-child, .pltable td:first-child { border-left: 0 !important; }
+  .pltable td.mg { vertical-align: middle !important; }
+  .pltable .plsku { color: #111827; }
+  .pltable td:nth-child(3) { min-width: 0; }
+  .pltable td.pldesc { min-width: 150px; }
+}
