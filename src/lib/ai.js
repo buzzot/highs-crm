@@ -498,6 +498,8 @@ const QUOTE_TOOL = {
       unit_price: { ...numOrNull, description: 'Main freight unit price' },
       unit_basis: { ...strOrNull, description: 'per kg / per cbm / per container / per shipment' },
       mode: { ...strOrNull, description: 'Sea FCL / Sea LCL / Air / Express / Rail / Truck' },
+      origin: { ...strOrNull, description: 'Origin city / port / airport as written' },
+      destination: { ...strOrNull, description: 'Destination city / port / airport as written' },
       scope: { ...strOrNull, description: 'Port to port / door to door DDP / DDU…' },
       transit_days: { ...numOrNull, description: 'Transit time in days (upper value of a range)' },
       etd: { ...strOrNull, description: 'Shipping date / ETD, YYYY-MM-DD' },

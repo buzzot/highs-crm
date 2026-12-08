@@ -78,6 +78,10 @@
       <div><span>Chargeable</span><strong><%= chg ? fmt.num(chg, 1) + (air ? ' kg' : ' kg W/M') : '—' %></strong><em><%= chg ? (air ? '1 cbm = 167 kg' : '1 cbm = 1 t') : '' %></em></div>
     </div>
     <% if (s.notes) { %><p class="pre muted small"><%= s.notes %></p><% } %>
+    <% const _iq = typeof importedQuotes !== 'undefined' ? importedQuotes : []; if (_iq.length) { %>
+    <div class="iqbox"><strong class="small">Quotes assigned to this shipment</strong>
+      <% _iq.forEach(q => { %><div class="small"><%= q.forwarders?.name || q.forwarder_name || '—' %> · <strong><%= q.amount != null ? fmt.money(q.amount, q.currency || 'USD') : '—' %></strong><%= q.transit_days ? ' · ' + q.transit_days + ' days' : '' %><%= q.valid_until ? ' · valid to ' + fmt.date(q.valid_until) : '' %> <a href="/admin/logistics/quotes#imported-quotes">View →</a></div><% }) %></div>
+    <% } %>
     <% if (air) { %><p><button type="button" class="btn small" id="bk-open">Booking form…</button></p><% } %>
   </div>
   <%- include('../../partials/docs', { docs, entityType: 'shipment', entityId: s.id, redirect: '/admin/logistics/shipments/' + s.id, kinds: ['bill_of_lading','airway_bill','export_declaration','commercial_invoice','packing_list','certificate','packing_photo','other'], heading: 'Shipping documents', sendUrl: '/admin/documents/send', sends: sends, clientEmails: clientEmails, defaultKind: docChecklist.find(c => !docs.some(d => d.kind === c.kind))?.kind || 'other', checklist: docChecklist, chipActions: Object.fromEntries(docChecklist.map(c => [c.kind, c.kind === 'commercial_invoice' ? { post: '/admin/logistics/shipments/' + s.id + '/docs/commercial-invoice' } : c.kind === 'packing_list' ? { post: '/admin/logistics/shipments/' + s.id + '/docs/packing-list' } : { file: true }])) }) %>

@@ -15,6 +15,9 @@ import multer from '../../lib/multer-utf8.js';
 import { uploadDocument, deleteDocument } from '../../lib/storage.js';
 import { getCompany, ciPdf, ciNo, packingListPdf } from '../../lib/purchase.js';
 import { packingData } from '../../lib/packing-store.js';
+import { extractQuote, aiEnabled } from '../../lib/ai.js';
+import { readXlsx, workbookToText } from '../../lib/xlsx-read.js';
+import { matchForwarder, fromExtracted, importFields } from '../../lib/quote-import.js';
 import { bookingData, bookingPdf, applyForm } from '../../lib/booking-form.js';
 import { draftRfqWorkbook, pkgSummary, qtySummary } from '../../lib/rfq-packing.js';
 import { rfqWorkbook } from '../../lib/quote-form.js';
@@ -66,9 +69,66 @@ r.get('/', async (req, res) => {
 // ---- freight quote requests ----
 
 r.get('/quotes', async (req, res) => {
-  const { data } = await admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), freight_rfqs!freight_rfqs_request_id_fkey(id, status, quote_amount, quote_currency, sent_at, forwarders(name)), freight_responses!freight_responses_request_id_fkey(id, received_at)')
-      .order('created_at', { ascending: false }).limit(20);
-  res.render('admin/logistics/quotes_list', { title: 'Freight quotes', quoteRequests: data || [] });
+  const [{ data }, imp, { data: planned }, forwarders] = await Promise.all([
+    admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), freight_rfqs!freight_rfqs_request_id_fkey(id, status, quote_amount, quote_currency, sent_at, forwarders(name)), freight_responses(received_at)').order('created_at', { ascending: false }).limit(20),
+    admin.from('freight_quote_imports').select('*, forwarders(name), shipments(id, mode, origin_port, destination_port, orders(order_no))').order('created_at', { ascending: false }).limit(50),
+    admin.from('shipments').select('id, mode, origin_port, destination_port, etd, orders(order_no, organizations(name))').eq('status', 'planned').order('created_at', { ascending: false }),
+    allForwarders(),
+  ]);
+  const imports = imp.error ? [] : (imp.data || []);
+  const files = {};
+  if (imports.length) {
+    const { data: ds } = await admin.from('documents').select('id, title, entity_id').eq('entity_type', 'freight_quote').in('entity_id', imports.map(x => x.id));
+    for (const d of ds || []) (files[d.entity_id] ||= []).push(d);
+  }
+  res.render('admin/logistics/quotes_list', { title: 'Freight quotes', quoteRequests: data || [], imports, importFiles: files, importsMissing: !!imp.error, planned: planned || [], forwarders: forwarders || [], aiOn: aiEnabled(), msg: req.query.msg, err: req.query.err });
+});
+
+// ---- import a quote from a screenshot / PDF / Excel / pasted text: AI reads it, the person checks it, then it is saved (and assigned to a planned shipment) ----
+const isPdfF = f => /\.pdf$/i.test(f.originalname || '') || f.mimetype === 'application/pdf';
+const isXlsxF = f => /\.xlsx$/i.test(f.originalname || '') || /spreadsheetml/.test(f.mimetype || '');
+const isImgF = f => /^image\//i.test(f.mimetype || '') || /\.(png|jpe?g|webp|gif)$/i.test(f.originalname || '');
+const imgType = f => (/^image\/(png|jpe?g|gif|webp)$/i.test(f.mimetype || '') ? f.mimetype.replace('jpg', 'jpeg') : /\.png$/i.test(f.originalname) ? 'image/png' : /\.webp$/i.test(f.originalname) ? 'image/webp' : 'image/jpeg');
+r.post('/quotes/import/read', quoteFiles, async (req, res) => {
+  try {
+    const att = (req.files || []).filter(f => f?.buffer?.length), text = String(req.body.text || '').trim().slice(0, 15000);
+    if (!att.length && !text) return res.json({ ok: false, error: 'Drop a screenshot or file, or paste the quote text.' });
+    const forwarders = await allForwarders();
+    if (!aiEnabled()) return res.json({ ok: true, ai: false, fields: fromExtracted({}, forwarders), summary: 'AI is not set up — fill the fields by hand.' });
+    let sheetText = '';
+    for (const f of att.filter(isXlsxF)) { try { sheetText += `\n${workbookToText(readXlsx(f.buffer), { maxRows: 200 })}`; } catch { /* unreadable sheet: ignore */ } }
+    const pdf = att.find(isPdfF), img = att.find(isImgF);
+    const x = await extractQuote({ text, sheetText: sheetText || undefined, pdf: pdf?.buffer, image: !pdf && img ? { data: img.buffer, mediaType: imgType(img) } : undefined, context: {} }, null);
+    res.json({ ok: true, ai: true, fields: fromExtracted(x, forwarders), summary: x.summary || '' });
+  } catch (e) { res.json({ ok: false, error: e.message }); }
+});
+r.post('/quotes/import', quoteFiles, async (req, res) => {
+  const fail = (error) => res.json({ ok: false, error });
+  const f = importFields(req.body);
+  if (f.amount == null) return fail('Enter the quote amount.');
+  if (!f.forwarder_id && !f.forwarder_name) return fail('Pick the forwarder, or type its name.');
+  let ship = null;
+  if (f.shipment_id) { const { data } = await admin.from('shipments').select('id, order_id, status').eq('id', f.shipment_id).maybeSingle(); ship = data || null; if (!ship) f.shipment_id = null; }
+  const { data: row, error } = await admin.from('freight_quote_imports').insert({ ...f, created_by: req.user.id }).select('id').single();
+  if (error) return fail(/freight_quote_imports/.test(error.message) ? 'Run migration 0049_freight_quote_imports.sql in Supabase first.' : error.message);
+  let fileNote = '';
+  for (const file of (req.files || []).filter(x => x?.buffer?.length && (isPdfF(x) || isXlsxF(x) || isImgF(x)))) {
+    try { await uploadDocument({ file, entityType: 'freight_quote', entityId: row.id, kind: 'other', title: file.originalname, clientVisible: false, uploadedBy: req.user.id }); }
+    catch (e) { fileNote = ` (file not stored: ${/entity_type|check/.test(e.message) ? 'run migration 0049' : e.message})`; }
+  }
+  if (ship) await log({ entityType: 'order', entityId: ship.order_id, action: 'freight_quote_assigned', actorId: req.user.id, detail: { note: `Imported quote ${fmt.money(f.amount, f.currency)} assigned to the shipment` } }).catch(() => {});
+  res.json({ ok: true, msg: `Quote saved${ship ? ' and assigned to the shipment' : ' — assign it to a shipment when ready'}.${fileNote}` });
+});
+r.post('/quotes/import/:id/assign', async (req, res) => {
+  const sid = /^[0-9a-f-]{36}$/i.test(req.body.shipment_id || '') ? req.body.shipment_id : null;
+  await admin.from('freight_quote_imports').update({ shipment_id: sid }).eq('id', req.params.id);
+  back(res, '/admin/logistics/quotes', { msg: sid ? 'Quote assigned to the shipment.' : 'Quote unassigned.' });
+});
+r.post('/quotes/import/:id/delete', async (req, res) => {
+  const { data: ds } = await admin.from('documents').select('id').eq('entity_type', 'freight_quote').eq('entity_id', req.params.id);
+  for (const d of ds || []) await deleteDocument(d.id).catch(() => {});
+  await admin.from('freight_quote_imports').delete().eq('id', req.params.id);
+  back(res, '/admin/logistics/quotes', { msg: 'Imported quote removed.' });
 });
 r.get('/quotes/:id', async (req, res) => {
   const { data: fr } = await admin.from('freight_requests').select('*, orders(id, order_no, organizations(name)), profiles(full_name, email)').eq('id', req.params.id).single();
@@ -368,8 +428,9 @@ r.get('/shipments/:id', async (req, res) => {
   const totalCost = (costs || []).reduce((t, c) => t + Number(c.amount) * Number(c.fx_to_order || 1), 0);
   const byType = {};
   (costs || []).forEach(c => { byType[c.type] = (byType[c.type] || 0) + Number(c.amount) * Number(c.fx_to_order || 1); });
+  const impQ = await admin.from('freight_quote_imports').select('*, forwarders(name)').eq('shipment_id', id).order('created_at', { ascending: false });
   res.render('admin/logistics/shipment', {
-    title: `Shipment · ${s.orders?.order_no}`, s, costs: costs || [], costDocs, docs: docs || [], sends, clientEmails, totalCost, byType,
+    importedQuotes: impQ.error ? [] : (impQ.data || []), title: `Shipment · ${s.orders?.order_no}`, s, costs: costs || [], costDocs, docs: docs || [], sends, clientEmails, totalCost, byType,
     land: landed(order || {}, items || []), order: order || {},
     cash: cashProfit({ received: await confirmedReceived(s.order_id, order?.currency), cost: order?.cost_total, freight: order?.freight_total, due: order?.amount_due }),
     freightTypes: FREIGHT_TYPES, statuses: SHIPMENT_STATUSES, currencies: CURRENCIES,

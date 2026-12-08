@@ -1,6 +1,7 @@
 <%- include('../../partials/head') %>
 <%- include('../../partials/logistics_tabs', { active: 'quotes' }) %>
-<div class="pagehead"><h1>Freight quotes</h1></div>
+<div class="pagehead"><h1>Freight quotes</h1>
+  <span class="hactions"><button type="button" class="btn primary" id="qiOpen">⬆ Import quote</button></span></div>
 <div class="card" id="quote-requests">
   <h2>Freight quote requests <span class="count"><%= (typeof quoteRequests !== 'undefined' ? quoteRequests : []).length %></span><span class="muted small">— packing lists sent to forwarders and their answers</span></h2>
   <% const qr = typeof quoteRequests !== 'undefined' ? quoteRequests : []; %>
@@ -27,4 +28,78 @@
   </table>
   <% } %>
 </div>
+
+<%
+  const _imp = typeof locals.imports !== 'undefined' ? locals.imports : [], _files = typeof locals.importFiles !== 'undefined' ? locals.importFiles : {};
+  const _planned = typeof locals.planned !== 'undefined' ? locals.planned : [], _fw = typeof locals.forwarders !== 'undefined' ? locals.forwarders : [];
+  const shipLabel = s => [s.orders?.order_no, [s.mode, [s.origin_port, s.destination_port].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')].filter(Boolean).join(' — ');
+%>
+<div class="card" id="imported-quotes">
+  <h2>Imported quotes <span class="count"><%= _imp.length %></span><span class="muted small">— quotes received outside a request (screenshot, PDF, WeChat) and assigned to planned shipments</span></h2>
+  <% if (typeof locals.importsMissing !== 'undefined' && locals.importsMissing) { %><p class="muted">Run <code>supabase/migrations/0049_freight_quote_imports.sql</code> in Supabase to turn this on.</p>
+  <% } else if (!_imp.length) { %><p class="muted">Nothing imported yet. Use “Import quote” — drop a file, paste a screenshot or the quote text.</p>
+  <% } else { %>
+  <table class="tbl">
+    <thead><tr><th>Forwarder</th><th>Route</th><th class="right">Amount</th><th>Transit / valid</th><th>Shipment</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+    <% _imp.forEach(q => { %>
+      <tr>
+        <td><strong><%= q.forwarders?.name || q.forwarder_name || '—' %></strong><% (_files[q.id] || []).forEach(d => { %><div class="small"><a href="/admin/documents/<%= d.id %>/download" target="_blank">📎 <%= d.title %></a></div><% }) %></td>
+        <td class="small"><%= [q.mode, [q.origin, q.destination].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') || '—' %><% if (q.notes) { %><div class="muted"><%= q.notes.length > 110 ? q.notes.slice(0, 110) + '…' : q.notes %></div><% } %></td>
+        <td class="right num"><strong><%= q.amount != null ? fmt.money(q.amount, q.currency || 'USD') : '—' %></strong></td>
+        <td class="small"><%= q.transit_days ? q.transit_days + ' days' : '—' %><div class="muted"><%= q.valid_until ? 'valid to ' + fmt.date(q.valid_until) : '' %><%= q.etd ? ' · ETD ' + fmt.date(q.etd) : '' %></div></td>
+        <td>
+          <form method="post" action="/admin/logistics/quotes/import/<%= q.id %>/assign" class="autosubmit inline">
+            <select name="shipment_id" class="pillselect" aria-label="Assign to shipment"><option value="">Not assigned</option>
+              <% if (q.shipments && !_planned.some(s => s.id === q.shipment_id)) { %><option value="<%= q.shipment_id %>" selected><%= shipLabel(q.shipments) %></option><% } %>
+              <% _planned.forEach(s => { %><option value="<%= s.id %>" <%= q.shipment_id === s.id ? 'selected' : '' %>><%= shipLabel(s) %></option><% }) %></select>
+          </form>
+          <% if (q.shipment_id) { %><a class="small" href="/admin/logistics/shipments/<%= q.shipment_id %>">Shipment →</a><% } %>
+        </td>
+        <td class="muted small"><%= fmt.datetime(q.created_at) %></td>
+        <td><form method="post" action="/admin/logistics/quotes/import/<%= q.id %>/delete" class="inline" onsubmit="return confirm('Remove this imported quote?')"><button class="link small danger" title="Remove">×</button></form></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  <% } %>
+</div>
+
+<dialog id="qiDlg" class="qidlg">
+  <div class="qi-hd"><div><h2>Import freight quote</h2><p class="muted small">Drop a screenshot, PDF or Excel, paste an image (⌘/Ctrl V) or the quote text. AI reads it; you check it before saving.</p></div><button type="button" class="qi-x" data-close aria-label="Close">×</button></div>
+  <div class="qi-body">
+    <div class="qi-step1" id="qiStep1">
+      <div class="qi-drop" id="qiDrop" tabindex="0">
+        <input type="file" id="qiFile" multiple accept="image/*,.pdf,.xlsx" hidden>
+        <strong>Drop files here, <span class="dlink">browse</span>, or paste a screenshot</strong>
+        <span class="muted small">PNG / JPG screenshot, PDF or Excel · up to 5 files</span>
+        <div class="qi-files" id="qiFiles"></div>
+      </div>
+      <label>…or paste the quote text <span class="muted small">(WeChat, email)</span><textarea id="qiText" rows="4" placeholder="e.g. Air SZX–SVO 45kg, USD 3.2/kg, 5 days, valid to 20 Dec"></textarea></label>
+      <div class="qi-err" id="qiErr1" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="qiRead">✦ Read with AI</button></div>
+    </div>
+    <form id="qiForm" hidden>
+      <div class="qi-sum" id="qiSum"></div>
+      <div class="qi-grid">
+        <label>Forwarder<select name="forwarder_id" id="qiFw"><option value="">— other / new —</option><% _fw.forEach(f => { %><option value="<%= f.id %>"><%= f.name %></option><% }) %></select></label>
+        <label id="qiFwNameWrap">Forwarder name <span class="muted small">(not in your list)</span><input name="forwarder_name" maxlength="200"></label>
+        <label>Amount<input name="amount" inputmode="decimal"></label>
+        <label>Currency<input name="currency" maxlength="3" value="USD"></label>
+        <label>Mode<select name="mode"><option value="">—</option><% ['Sea FCL','Sea LCL','Air','Express','Rail','Truck'].forEach(m => { %><option><%= m %></option><% }) %></select></label>
+        <label>Transit days<input name="transit_days" inputmode="numeric"></label>
+        <label>From<input name="origin" maxlength="200"></label>
+        <label>To<input name="destination" maxlength="200"></label>
+        <label>ETD<input type="date" name="etd"></label>
+        <label>Valid until<input type="date" name="valid_until"></label>
+      </div>
+      <label>Notes / what is included <textarea name="notes" rows="2"></textarea></label>
+      <label>Assign to planned shipment <select name="shipment_id"><option value="">Not yet — assign later</option><% _planned.forEach(s => { %><option value="<%= s.id %>"><%= shipLabel(s) %></option><% }) %></select></label>
+      <% if (!_planned.length) { %><p class="muted small">No planned shipments right now — you can assign the quote later from the list.</p><% } %>
+      <div class="qi-err" id="qiErr2" role="alert" hidden></div>
+      <div class="actions"><button type="button" class="btn" id="qiBack">← Back</button><button class="btn primary" id="qiSave">Save quote</button></div>
+    </form>
+  </div>
+</dialog>
+<script src="/js/quote-import.js?v=<%= typeof assetV === 'undefined' ? '' : assetV %>"></script>
 <%- include('../../partials/foot') %>

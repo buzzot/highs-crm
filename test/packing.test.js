@@ -132,3 +132,15 @@ test('packing list PDF builds with a PL number', () => {
   const buf = renderPackingList({ seller: { name: 'Lumi' }, no: 'N', orderNo: 'O-1', date: 'd', info: { pl_no: 'PL-2026-0001', mode: 'Air' }, rows, t: totals(rows), shipper: ['Lumi'], shipTo: ['Client'] });
   assert.equal(buf.subarray(0, 4).toString(), '%PDF');
 });
+
+import { matchForwarder, fromExtracted, importFields } from '../src/lib/quote-import.js';
+test('quote import: forwarder match, AI fields, form cleaning', () => {
+  const fws = [{ id: 'a1', name: 'Harvest Logistics Co., Ltd' }, { id: 'b2', name: 'Shenzhen Jingyu International' }];
+  assert.equal(matchForwarder('HARVEST LOGISTICS', fws).id, 'a1');
+  assert.equal(matchForwarder('Jingyu', fws).id, 'b2');
+  assert.equal(matchForwarder('Unknown Cargo', fws), null);
+  const f = fromExtracted({ company: 'Harvest Logistics', amount: 3250, currency: 'usd', mode: 'air', valid_until: '2026-12-20', summary: 'USD 3,250 Air' }, fws);
+  assert.equal(f.forwarder_id, 'a1'); assert.equal(f.currency, 'USD'); assert.equal(f.mode, 'Air'); assert.equal(f.notes, 'USD 3,250 Air');
+  const g = importFields({ forwarder_name: ' New FW ', amount: '1,250.50', currency: 'eur', transit_days: '5.4', etd: 'bad', shipment_id: 'nope' });
+  assert.equal(g.amount, 1250.5); assert.equal(g.currency, 'EUR'); assert.equal(g.transit_days, 5); assert.equal(g.etd, null); assert.equal(g.shipment_id, null); assert.equal(g.forwarder_name, 'New FW');
+});
