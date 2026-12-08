@@ -21,6 +21,7 @@
     <div><div class="plbrand">Lumi<span>Trade</span></div><div class="pltitle">PACKING LIST</div>
       <% if ((typeof shipper !== 'undefined' ? shipper : []).length) { %><div class="plshipper"><span class="plslabel">Shipper</span><strong><%= shipper[0] %></strong><% shipper.slice(1).forEach(l => { %><br><%= l %><% }) %></div><% } %></div>
     <dl class="plmeta">
+      <% if (info.pl_no) { %><dt>PL No.</dt><dd><strong><%= info.pl_no %></strong></dd><% } %>
       <dt>Order</dt><dd><%= order.order_no %></dd>
       <dt>Date</dt><dd><%= fmt.date(new Date()) %></dd>
       <% if ((typeof shipTo !== 'undefined' ? shipTo : []).length) { %><dt>Ship to</dt><dd class="plparty"><strong><%= shipTo[0] %></strong><% shipTo.slice(1).forEach(l => { %><br><%= l %><% }) %></dd><% } %>
@@ -120,6 +121,7 @@
     <h2>Shipment details</h2>
     <p class="muted small">Shown on the packing list and in the quote request.</p>
     <form method="post" action="/admin/orders/<%= order.id %>/packing-info">
+      <label>PL No. <span class="muted small">— optional, printed at the top of the packing list</span><input name="pl_no" value="<%= info.pl_no || '' %>" maxlength="60" placeholder="e.g. PL-2026-0001"></label>
       <div class="row">
         <label>Mode <select name="mode"><option value="">—</option><% modes.forEach(m => { %><option <%= info.mode === m ? 'selected' : '' %>><%= m %></option><% }) %></select></label>
         <label>Incoterm <input name="incoterm" value="<%= info.incoterm || '' %>" placeholder="FOB Shenzhen"></label>

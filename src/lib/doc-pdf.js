@@ -143,14 +143,14 @@ export function renderPackingList(d) {
   pdf.text(d.seller?.name || 'Lumi Trade', PM, y, { size: 15, bold: true, color: BRAND });
   pdf.text('PACKING LIST', PM, y + 26, { size: 20, bold: true });
   // right: order, date, ship to, shipping way
-  const meta = [['Order', d.orderNo], ['Date', d.date], ['Ship to', d.shipTo], ['Shipping way', info.mode]];
+  const meta = [['PL No.', info.pl_no], ['Order', d.orderNo], ['Date', d.date], ['Ship to', d.shipTo], ['Shipping way', info.mode]];
   const KX = PM + PW - 300, VX = PM + PW - 205;
   let my = y;
   for (const [k, v] of meta) {
     const vals = (Array.isArray(v) ? v : [v]).filter(Boolean).flatMap(x => wrap(String(x), 205, 9, false));
     if (!vals.length) continue;
     pdf.text(k, KX, my, { size: 9, color: MUTED });
-    vals.forEach((l, i) => pdf.text(l, VX, my + i * 12, { size: 9, bold: i === 0 && k === 'Ship to' }));
+    vals.forEach((l, i) => pdf.text(l, VX, my + i * 12, { size: 9, bold: i === 0 && (k === 'Ship to' || k === 'PL No.') }));
     my += vals.length * 12 + 2;
   }
   // left, under the title: shipper

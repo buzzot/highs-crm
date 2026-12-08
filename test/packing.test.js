@@ -125,3 +125,10 @@ test('remembered addresses replace the defaults but keep the rest', () => {
   const o = applyForm(d, { shipper: 'My Co\nShenzhen', consignee: 'IE Ivanov\nKazan', notify: 'Same as consignee' });
   assert.deepEqual(o.shipper, ['My Co', 'Shenzhen']); assert.deepEqual(o.consignee, ['IE Ivanov', 'Kazan']); assert.equal(o.ref, 'O-9');
 });
+
+import { renderPackingList } from '../src/lib/doc-pdf.js';
+test('packing list PDF builds with a PL number', () => {
+  const rows = normalizeRows([{ carton_no: '1', cartons: 1, description: 'X', sku: 'S', quantity: 5, length_cm: 10, width_cm: 10, height_cm: 10, gross_weight_kg: 1 }]);
+  const buf = renderPackingList({ seller: { name: 'Lumi' }, no: 'N', orderNo: 'O-1', date: 'd', info: { pl_no: 'PL-2026-0001', mode: 'Air' }, rows, t: totals(rows), shipper: ['Lumi'], shipTo: ['Client'] });
+  assert.equal(buf.subarray(0, 4).toString(), '%PDF');
+});

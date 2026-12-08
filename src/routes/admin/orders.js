@@ -30,7 +30,7 @@ import { orgLang } from '../../lib/lang.js';
 
 const packUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 * 1024 } });
 const IMG = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif' };
-const PACK_INFO = ['mode', 'pol', 'pod', 'incoterm', 'ready_date', 'marks', 'remarks'];
+const PACK_INFO = ['pl_no', 'mode', 'pol', 'pod', 'incoterm', 'ready_date', 'marks', 'remarks'];
 const MODES = ['Sea FCL', 'Sea LCL', 'Air', 'Express', 'Rail', 'Truck'];
 
 const r = Router();
