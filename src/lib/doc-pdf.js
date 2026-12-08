@@ -2,6 +2,7 @@
 import { Pdf, A4, wrap, textWidth, loadPng } from './pdf-write.js';
 import { roundCorners } from './png.js';
 import { layoutSections } from './doc-layout.js';
+import { followerFlags, cartonKey } from './packing.js';
 
 let logoCache;
 const logo = () => { try { return logoCache ||= roundCorners(loadPng(new URL('../../public/img/lumi-logo.png', import.meta.url)), 24); } catch { return null; } };
@@ -148,38 +149,55 @@ export function renderPackingList(d) {
   pdf.line(PM, y, PM + PW, y, { width: 1.2, color: BRAND }); y += 14;
 
   // columns: [label, width, align]
-  const spec = [['CTN NO.', 44, 'l'], ['CTNS', 32, 'r'], ['DESCRIPTION', 0, 'l'], ['ITEM / SKU', 64, 'l'], ['PCS/CTN', 42, 'r'], ['TOTAL PCS', 50, 'r'], ['L × W × H CM', 86, 'r'], ['CBM', 42, 'r'], ['GW/CTN', 44, 'r'], ['TOTAL GW', 52, 'r'], ['TOTAL NW', 52, 'r']];
+  const spec = [['CTN NO.', 44, 'l'], ['CTNS', 32, 'r'], ['ITEM / SKU', 64, 'l'], ['DESCRIPTION', 0, 'l'], ['PCS/CTN', 42, 'r'], ['TOTAL PCS', 50, 'r'], ['L × W × H CM', 86, 'r'], ['CBM', 42, 'r'], ['GW/CTN', 44, 'r'], ['TOTAL GW', 52, 'r'], ['TOTAL NW', 52, 'r']];
   const GAP = 8;
   const fixed = spec.reduce((a, c) => a + c[1], 0) + GAP * (spec.length - 1);
-  spec[2][1] = PW - fixed;
+  spec[3][1] = PW - fixed;
   let x0 = PM; const cols = spec.map(([label, w, al]) => { const c = { label, w, al, x: x0 }; x0 += w + GAP; return c; });
   const put = (str, c, yy, o = {}) => pdf.text(str, c.al === 'r' ? c.x + c.w : c.x, yy, { size: o.size || 8.5, bold: o.bold, color: o.color, align: c.al === 'r' ? 'right' : 'left' });
+  let vTop = 0;
   const head = () => {
+    vTop = y - 5;
     pdf.rect(PM - 4, y - 5, PW + 8, 20, { fill: SOFT });
     cols.forEach(c => put(c.label, c, y, { size: 7.5, bold: true, color: MUTED }));
     y += 22;
   };
   head();
   const dims = x => (x.length_cm ? `${Number(x.length_cm)} × ${Number(x.width_cm)} × ${Number(x.height_cm)}` : '—');
-  for (const x of d.rows || []) {
-    const c = Number(x.cartons || 1);
-    const desc = [...wrap(x.description || '—', cols[2].w, 8.5), ...(x.hs_code ? [`HS ${x.hs_code}`] : [])];
-    const h = Math.max(desc.length, 1) * 11.5 + 7;
-    if (ensure(h + 2)) head();
-    put(String(x.carton_no ?? ''), cols[0], y);
-    put(String(c), cols[1], y);
-    desc.forEach((t, i) => pdf.text(t, cols[2].x, y + i * 11.5, { size: 8.5, color: x.hs_code && i === desc.length - 1 ? MUTED : INK }));
-    put(x.sku || '', cols[3], y);
-    put(n0(x.quantity), cols[4], y);
-    put(x.quantity != null ? n0(x.quantity * c) : '', cols[5], y);
-    put(dims(x), cols[6], y);
-    put(x.cbm ? (Number(x.cbm) * c).toFixed(3) : '', cols[7], y);
-    put(x.gross_weight_kg != null ? String(Number(x.gross_weight_kg)) : '', cols[8], y);
-    put(x.gross_weight_kg != null ? n0(r2(x.gross_weight_kg * c)) : '', cols[9], y);
-    put(x.net_weight_kg != null ? n0(r2(x.net_weight_kg * c)) : '', cols[10], y);
-    y += h;
+  const rows = d.rows || [], fol = followerFlags(rows);
+  // a carton holding several items = one block: its carton no., count, size, volume and weights are one merged cell per column
+  const groups = [];
+  rows.forEach((x, i) => { const g = groups[groups.length - 1]; if (fol[i] && g && cartonKey(rows[g[0]].carton_no) === cartonKey(x.carton_no)) g.push(i); else groups.push([i]); });
+  const MERGED = [0, 1, 6, 7, 8, 9, 10], half = GAP / 2;
+  const vlines = bottom => cols.slice(1).forEach(c => pdf.line(c.x - half, vTop, c.x - half, bottom, { color: LINE }));
+  for (const g of groups) {
+    const lead = rows[g[0]];
+    const hs = g.map(i => Math.max([...wrap(rows[i].description || '—', cols[3].w, 8.5), ...(rows[i].hs_code ? ['HS'] : [])].length, 1) * 11.5 + 7);
+    const gh = hs.reduce((a, b) => a + b, 0);
+    if (y + gh + 2 > PBOTTOM && gh < PBOTTOM - PM - 40) { vlines(y - 3); pdf.addPage(); y = PM; head(); }
+    const gy = y, c = Number(lead.cartons || 1);
+    g.forEach((i, k) => {
+      const x = rows[i], desc = [...wrap(x.description || '—', cols[3].w, 8.5), ...(x.hs_code ? [`HS ${x.hs_code}`] : [])];
+      if (y + hs[k] + 2 > PBOTTOM) { vlines(y - 3); pdf.addPage(); y = PM; head(); }
+      desc.forEach((tx, j) => pdf.text(tx, cols[3].x, y + j * 11.5, { size: 8.5, color: x.hs_code && j === desc.length - 1 ? MUTED : INK }));
+      put(x.sku || '', cols[2], y);
+      put(n0(x.quantity), cols[4], y);
+      put(x.quantity != null ? n0(x.quantity * c) : '', cols[5], y);
+      y += hs[k];
+      // between items of one carton the line stops at the merged columns; between cartons it runs across
+      if (k < g.length - 1) pdf.line(cols[2].x - half, y - 3, cols[5].x + cols[5].w + half, y - 3, { color: LINE });
+    });
+    const vy = g.length > 1 ? gy + (gh - hs[0]) / 2 : gy; // merged values sit in the middle of the block
+    put(String(lead.carton_no ?? ''), cols[0], vy);
+    put(String(c), cols[1], vy);
+    put(dims(lead), cols[6], vy);
+    put(lead.cbm ? (Number(lead.cbm) * c).toFixed(3) : '', cols[7], vy);
+    put(lead.gross_weight_kg != null ? String(Number(lead.gross_weight_kg)) : '', cols[8], vy);
+    put(lead.gross_weight_kg != null ? n0(r2(lead.gross_weight_kg * c)) : '', cols[9], vy);
+    put(lead.net_weight_kg != null ? n0(r2(lead.net_weight_kg * c)) : '', cols[10], vy);
     pdf.line(PM, y - 3, PM + PW, y - 3, { color: LINE });
   }
+  vlines(y - 3);
   ensure(30);
   const t = d.t || {};
   pdf.rect(PM - 4, y - 1, PW + 8, 20, { fill: SOFT });

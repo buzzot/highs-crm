@@ -1,6 +1,6 @@
 <%# Review popup for the air booking form: laid out like the PDF; values are loaded when it opens, edits apply to this PDF only %>
 <dialog id="bk-dlg" class="bkdlg">
-  <form method="post" action="/admin/logistics/shipments/<%= s.id %>/booking-form.pdf" target="_blank" id="bk-form">
+  <form method="post" action="/admin/logistics/shipments/<%= s.id %>/booking-form.pdf" id="bk-form">
     <div class="bk-hd"><div><h2>Air booking form <span class="bk-ref" id="bk-ref"></span></h2><p class="muted">Check the details, then generate the PDF. Edits here apply to this form only.</p></div><button type="button" class="bk-x" data-close aria-label="Close">×</button></div>
     <div class="bk-warn" id="bk-warn" hidden></div>
     <div class="bk-body">
@@ -65,6 +65,15 @@
   document.getElementById('bk-add').addEventListener('click', function () { goodsRow(false, { line: '' }).querySelector('input').focus(); });
   form.addEventListener('input', warn);
   dlg.addEventListener('click', function (e) { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
-  form.addEventListener('submit', function () { setTimeout(function () { dlg.close(); }, 300); });
+  // generate in the background and save the file straight to Downloads (a PDF opened in a new tab can fail to "Save" from the browser viewer)
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = form.querySelector('button.primary'), label = btn.textContent; btn.disabled = true; btn.textContent = 'Generating…';
+    fetch(form.action, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(form)).toString() })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || ''); return r.blob().then(function (b) { return { b: b, name: m ? m[1] : 'booking-form.pdf' }; }); })
+      .then(function (x) { var a = document.createElement('a'); a.href = URL.createObjectURL(x.b); a.download = x.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); dlg.close(); setTimeout(function () { location.reload(); }, 800); })
+      .catch(function (err) { alert('Could not generate the booking form (' + err.message + ').'); })
+      .then(function () { btn.disabled = false; btn.textContent = label; });
+  });
 })();
 </script>
