@@ -156,12 +156,16 @@
       <h2>Packing list <span class="muted small"><%= pt.cartons %> cartons · <%= Number(pt.pcs).toLocaleString('en-US') %> pcs · <%= fmt.num(pt.gw, 1) %> kg · <%= fmt.num(pt.cbm, 3) %> cbm</span>
         <span class="hactions"><% if (packing.length) { %><a class="btn small" href="/admin/orders/<%= order.id %>/packing-list/edit">Edit lines</a> <a class="btn small primary" href="/admin/orders/<%= order.id %>/packing-list">Packing list &amp; freight quotes →</a><% } %></span></h2>
       <% if (packing.length) { %>
-      <table class="tbl compact"><thead><tr><th>CTN No.</th><th class="right">Ctns</th><th>Contents</th><th class="right">Pcs/ctn</th><th>L×W×H cm</th><th class="right">GW/ctn</th><th class="right">CBM total</th><th></th></tr></thead><tbody>
-      <% const _s1 = new Set(); packing.forEach(p => { const c = Number(p.cartons || 1); const _k1 = String(p.carton_no || '').toLowerCase().replace(/\s+/g, ''); const _f1 = !!_k1 && _s1.has(_k1); if (_k1) _s1.add(_k1); %>
-        <tr><td><%= p.carton_no %></td><td class="right"><% if (_f1) { %><span class="muted" title="Same carton as the line above">↑</span><% } else { %><%= c %><% } %></td><td><%= p.description %><% if (p.sku) { %> <span class="muted small"><%= p.sku %></span><% } %></td><td class="right"><%= p.quantity ?? '—' %></td>
-          <td><%= p.length_cm ? Number(p.length_cm) + '×' + Number(p.width_cm) + '×' + Number(p.height_cm) : '—' %></td>
-          <td class="right"><%= p.gross_weight_kg != null ? fmt.num(p.gross_weight_kg, 1) : '—' %></td><td class="right"><%= fmt.num((Number(p.cbm) || 0) * c, 3) %></td>
-          <td><form method="post" action="/admin/orders/<%= order.id %>/packing/<%= p.id %>/delete" class="inline"><button class="link small danger" title="Remove line">×</button></form></td></tr>
+      <% const _key = p => String(p.carton_no || '').toLowerCase().replace(/\s+/g, ''); const _span = {}; let _lead = -1; packing.forEach((p, i) => { if (i > 0 && _key(p) && _lead >= 0 && _key(packing[_lead]) === _key(p)) _span[_lead]++; else { _lead = i; _span[i] = 1; } }); %>
+      <table class="tbl compact pktbl"><thead><tr><th class="c-no">CTN No.</th><th class="c-ctn">Ctns</th><th class="c-item">Item / description</th><th class="c-pcs">Pcs/ctn</th><th class="c-dim">L×W×H cm</th><th class="c-gw">GW/ctn</th><th class="c-cbm">CBM total</th><th class="c-x"></th></tr></thead><tbody>
+      <% packing.forEach((p, i) => { const c = Number(p.cartons || 1), lead = _span[i] != null, rs = lead && _span[i] > 1 ? ' rowspan="' + _span[i] + '"' : ''; %>
+        <tr>
+          <% if (lead) { %><td class="c-no"<%- rs %>><%= p.carton_no %></td><td class="c-ctn"<%- rs %>><%= c %></td><% } %>
+          <td class="c-item"><% if (p.sku) { %><strong class="pk-sku"><%= p.sku %></strong><% } %><span class="<%= p.sku ? 'pk-desc' : 'pk-sku' %>" title="<%= p.description %>"><%= p.description %></span></td>
+          <td class="c-pcs"><%= p.quantity ?? '—' %></td>
+          <% if (lead) { %><td class="c-dim"<%- rs %>><%= p.length_cm ? Number(p.length_cm) + '×' + Number(p.width_cm) + '×' + Number(p.height_cm) : '—' %></td>
+          <td class="c-gw"<%- rs %>><%= p.gross_weight_kg != null ? fmt.num(p.gross_weight_kg, 1) : '—' %></td><td class="c-cbm"<%- rs %>><%= fmt.num((Number(p.cbm) || 0) * c, 3) %></td><% } %>
+          <td class="c-x"><form method="post" action="/admin/orders/<%= order.id %>/packing/<%= p.id %>/delete" class="inline"><button class="link small danger" title="Remove line">×</button></form></td></tr>
       <% }) %>
       </tbody></table>
       <% } %>
