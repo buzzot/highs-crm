@@ -194,3 +194,13 @@ export function packingSheet({ order, info = {}, rows, t, company = 'Lumi Trade'
   if (info.remarks) out.push([], [`Notes: ${info.remarks}`]);
   return out;
 }
+
+// ---------- sender / receiver blocks for the packing list header ----------
+const ln = v => String(v || '').split('\n').map(x => x.trim()).filter(Boolean);
+/** Shipper = our company (name and address). */
+export const shipperLines = (company = {}) => [String(company.name || '').trim(), ...ln(company.address)].filter(Boolean);
+/** Ship to = the client's name and address (delivery address when it has one). */
+export function shipToLines(org = {}, order = {}) {
+  const addr = ln(org.delivery_address).length ? ln(org.delivery_address) : [...ln(org.address), [org.postal_code, org.city].filter(Boolean).join(' '), org.country].map(x => String(x || '').trim()).filter(Boolean);
+  return [String(org.name || order.client_name || '').trim(), ...addr].filter(Boolean);
+}

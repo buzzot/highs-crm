@@ -58,7 +58,7 @@ export async function buildOrderArchive(id, { prefix = '', data: preloaded } = {
   d.packRows = pack.rows.length;
   const gen = {
     pi: p => piPdf(p, o, company), po: p => poPdf(p, company), spo: p => spoPdf(p, { supplier: p.suppliers, order: o, company }),
-    pl: () => packingListPdf({ company, order: pack.order || o, info: pack.info, rows: pack.rows, t: pack.t, no: o.order_no }),
+    pl: () => packingListPdf({ company, order: pack.order || o, info: pack.info, rows: pack.rows, t: pack.t, no: o.order_no, shipper: pack.shipper, shipTo: pack.shipTo }),
     ci: (pi, s) => ciPdf(pi, o, company, { shipment: s, info: pack.info, no: ciNo(pi) }),
   };
   const { entries, missing } = planArchive(d, gen);

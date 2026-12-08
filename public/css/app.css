@@ -3382,3 +3382,5 @@ dialog.bkdlg form { display: flex; flex-direction: column; max-height: calc(100v
   .pltable td:nth-child(3) { min-width: 0; }
   .pltable td.pldesc { min-width: 150px; }
 }
+.plmeta dd.plparty { max-width: 300px; line-height: 1.4; }
+.plmeta dd.plparty strong { font-weight: 700; }

@@ -22,11 +22,9 @@
     <dl class="plmeta">
       <dt>Order</dt><dd><%= order.order_no %></dd>
       <dt>Date</dt><dd><%= fmt.date(new Date()) %></dd>
-      <% if (info.mode) { %><dt>Mode</dt><dd><%= info.mode %></dd><% } %>
-      <% if (info.pol) { %><dt>Port of loading</dt><dd><%= info.pol %></dd><% } %>
-      <% if (info.pod) { %><dt>Destination</dt><dd><%= info.pod %></dd><% } %>
-      <% if (info.incoterm) { %><dt>Incoterm</dt><dd><%= info.incoterm %></dd><% } %>
-      <% if (info.ready_date) { %><dt>Cargo ready</dt><dd><%= fmt.date(info.ready_date) %></dd><% } %>
+      <% if ((typeof shipper !== 'undefined' ? shipper : []).length) { %><dt>Shipper</dt><dd class="plparty"><strong><%= shipper[0] %></strong><% shipper.slice(1).forEach(l => { %><br><%= l %><% }) %></dd><% } %>
+      <% if ((typeof shipTo !== 'undefined' ? shipTo : []).length) { %><dt>Ship to</dt><dd class="plparty"><strong><%= shipTo[0] %></strong><% shipTo.slice(1).forEach(l => { %><br><%= l %><% }) %></dd><% } %>
+      <% if (info.mode) { %><dt>Shipping way</dt><dd><%= info.mode %></dd><% } %>
     </dl>
   </div>
   <% if (!rows.length) { %>

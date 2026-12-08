@@ -422,13 +422,13 @@ r.post('/shipments/:id/docs/packing-list', async (req, res) => {
   const to = `/admin/logistics/shipments/${req.params.id}`;
   const { data: s } = await admin.from('shipments').select('id, order_id').eq('id', req.params.id).maybeSingle();
   if (!s) return notFound(res, 'Shipment');
-  const { order, rows, t, info } = await packingData(s.order_id);
+  const { order, rows, t, info, shipper, shipTo } = await packingData(s.order_id);
   if (!order) return notFound(res, 'Order');
   if (!rows.length) return back(res, to, { err: 'The order has no packing lines yet — add them on the packing list page first.' });
   try {
     const company = await getCompany(admin);
     var no = await docNumber(s.id, 'packing_list', 'Packing list', 'PL', order.order_no);
-    var serial = await storeGenerated(req, s.id, { kind: 'packing_list', title: `Packing list ${no}`, filename: `packing-list-${no}`, build: () => packingListPdf({ company, order, info, rows, t, no }), orderId: s.order_id });
+    var serial = await storeGenerated(req, s.id, { kind: 'packing_list', title: `Packing list ${no}`, filename: `packing-list-${no}`, build: () => packingListPdf({ company, order, info, rows, t, no, shipper, shipTo }), orderId: s.order_id });
   } catch (e) { return back(res, to, { err: `Could not create the packing list: ${e.message}` }); }
   back(res, to, { msg: `Packing list ${no} (${serial}) created from the current packing lines.` });
 });

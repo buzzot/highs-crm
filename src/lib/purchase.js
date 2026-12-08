@@ -94,7 +94,7 @@ export function ciDocument(pi, order, company, { shipment, info, no } = {}) {
   };
 }
 export const ciPdf = (pi, order, company, opts) => renderDocument(ciDocument(pi, order, company, opts));
-export const packingListPdf = ({ company, order, info, rows, t, no }) => renderPackingList({ seller: { name: company.name }, no, orderNo: order.order_no, date: day(), info, rows, t });
+export const packingListPdf = ({ company, order, info, rows, t, no, shipper, shipTo }) => renderPackingList({ seller: { name: company.name }, no, orderNo: order.order_no, date: day(), info, rows, t, shipper, shipTo });
 
 export const poPdf = (po, company, opts) => renderDocument(poDocument(po, company, opts));
 export const piPdf = (pi, order, company) => renderDocument(piDocument(pi, order, company));

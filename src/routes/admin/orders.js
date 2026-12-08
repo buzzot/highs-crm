@@ -404,7 +404,7 @@ r.post('/:id/packing/confirm', async (req, res) => {
 
 // standard packing list: print / PDF, Excel, send to forwarders
 r.get('/:id/packing-list', async (req, res) => {
-  const { order, rows, t, info } = await packingData(req.params.id);
+  const { order, rows, t, info, shipper, shipTo } = await packingData(req.params.id);
   if (!order) return notFound(res, 'Order');
   const [forwarders, { data: rfqs }] = await Promise.all([
     allForwarders(),
@@ -412,7 +412,7 @@ r.get('/:id/packing-list', async (req, res) => {
   ]);
   const { data: cargoDocs } = await admin.from('documents').select('*').eq('entity_type', 'order').eq('entity_id', order.id).in('kind', INTERNAL_KINDS).order('created_at', { ascending: false });
   res.render('admin/orders/packing_list', {
-    cargoDocs: cargoDocs || [], title: `Packing list · ${order.order_no}`, order, rows, t, info, modes: MODES, forwarders: forwarders || [], rfqs: rfqs || [],
+    cargoDocs: cargoDocs || [], title: `Packing list · ${order.order_no}`, order, rows, t, info, shipper, shipTo, modes: MODES, forwarders: forwarders || [], rfqs: rfqs || [],
     wechatText: packingText({ order, info, rows, t }), msg: req.query.msg, err: req.query.err,
   });
 });
